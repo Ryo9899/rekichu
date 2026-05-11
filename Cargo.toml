@@ -1,0 +1,13 @@
+[package]
+name = "rekichu"
+version = "0.1.0"
+edition = "2024"
+description = "Japanese lunisolar calendar conversion and traditional calendar annotations (六曜, 二十七宿, 干支, etc.)"
+license = "MIT"
+repository = "https://github.com/Ryo9899/rekichu"
+
+[dependencies]
+thiserror = "2.0.18"
+
+[dev-dependencies]
+rstest = "0.26.1"
