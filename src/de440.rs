@@ -37,6 +37,9 @@ pub struct OutOfRangeError {
 /// DE440 の地球/月質量比（変換ツールの出力値）
 const EMRAT: f64 = 81.300_568_221_497_22;
 
+/// 1 AU [km]（DE440のヘッダーの値。IAU 2012の定義値）
+const AU_KM: f64 = 149_597_870.7;
+
 /// J2000.0 の平均黄道傾斜角 [rad]
 const EPS_J2000: f64 = 23.439_291_111_1_f64 * std::f64::consts::PI / 180.0;
 
@@ -172,12 +175,12 @@ fn find_record(body: &BodyData, jde: f64) -> Result<&Record, OutOfRangeError> {
     Ok(&recs[idx])
 }
 
-/// チェビシェフ補間で XYZ 位置ベクトルを返す（DE440 内部単位 = AU）。
+/// チェビシェフ補間でXYZ位置ベクトルを返す。係数はJPLのままkm単位。
 ///
 /// - `body: &BodyData` — 天体データ
 /// - `jde: f64`        — 評価する JDE
-/// - returns: `[x, y, z]` 位置ベクトル。範囲外は `Err(OutOfRangeError)`。
-fn get_xyz(body: &BodyData, jde: f64) -> Result<[f64; 3], OutOfRangeError> {
+/// - returns: `[x, y, z]`位置ベクトル [km]。範囲外は`Err(OutOfRangeError)`。
+fn position_km(body: &BodyData, jde: f64) -> Result<[f64; 3], OutOfRangeError> {
     let rec = find_record(body, jde)?;
     let nc = body.n_coeffs;
     // 区間 [t_start, t_end] を [-1, 1] に正規化
@@ -237,9 +240,9 @@ fn icrf_to_apparent_lon(xyz: [f64; 3], jde: f64, sun_dist_au: Option<f64>) -> f6
 pub fn solar_longitude(jde: f64) -> Result<f64, OutOfRangeError> {
     let d = de440();
 
-    let emb = get_xyz(&d.emb, jde)?;
-    let moon = get_xyz(&d.moon, jde)?;
-    let sun = get_xyz(&d.sun, jde)?;
+    let emb = position_km(&d.emb, jde)?;
+    let moon = position_km(&d.moon, jde)?;
+    let sun = position_km(&d.sun, jde)?;
 
     // 地球（重心）= EMB − 月 / (1 + EMRAT)
     let s = 1.0 / (1.0 + EMRAT);
@@ -252,10 +255,10 @@ pub fn solar_longitude(jde: f64) -> Result<f64, OutOfRangeError> {
     // 地心太陽ベクトル
     let geo_sun = [sun[0] - earth[0], sun[1] - earth[1], sun[2] - earth[2]];
 
-    // 太陽距離 [AU]（DE440 内部単位が AU と仮定）
-    let r = (geo_sun[0].powi(2) + geo_sun[1].powi(2) + geo_sun[2].powi(2)).sqrt();
+    // 太陽距離 [AU]。光行差κ/RのRはAUで与える
+    let dist_km = (geo_sun[0].powi(2) + geo_sun[1].powi(2) + geo_sun[2].powi(2)).sqrt();
 
-    Ok(icrf_to_apparent_lon(geo_sun, jde, Some(r)))
+    Ok(icrf_to_apparent_lon(geo_sun, jde, Some(dist_km / AU_KM)))
 }
 
 /// DE440 を使って月の地心黄道経度（度）を返す。
@@ -263,7 +266,7 @@ pub fn solar_longitude(jde: f64) -> Result<f64, OutOfRangeError> {
 /// - `jde: f64` — 評価 JDE
 /// - returns: 月黄道経度（度）。DE440 範囲外は `Err(OutOfRangeError)`。
 pub fn lunar_longitude(jde: f64) -> Result<f64, OutOfRangeError> {
-    let moon = get_xyz(&de440().moon, jde)?;
+    let moon = position_km(&de440().moon, jde)?;
     Ok(icrf_to_apparent_lon(moon, jde, None))
 }
 
