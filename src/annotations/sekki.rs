@@ -11,10 +11,11 @@ const SEKKI: [&str; 24] = [
 /// - `date: &Date` — グレゴリオ暦日付
 /// - returns: 節気名。節気でない日は `Ok(None)`。DE440 範囲外は `Err(OutOfRange)`。
 pub fn sekki(date: &Date) -> Result<Option<&'static str>, LunarCalError> {
-    let jde = date.to_julian_date();
-    let jdn_target = jde_to_jdn_jst(jde);
+    // `to_julian_date`はJST正午のUTユリウス日。±1.5日の探索幅は、ΔT（数分）より十分広い
+    let jd = date.to_julian_date();
+    let jdn_target = (jd + 0.5).floor() as i64;
 
-    for (term_jde, idx) in solar_terms_in_range(jde - 1.5, jde + 1.5)? {
+    for (term_jde, idx) in solar_terms_in_range(jd - 1.5, jd + 1.5)? {
         if jde_to_jdn_jst(term_jde) == jdn_target {
             return Ok(Some(SEKKI[idx]));
         }
@@ -43,13 +44,9 @@ mod tests {
 
     #[test]
     fn test_toji_2025() {
-        // DE440 基準での JST 日付で検証（前後どちらかに冬至が来る）
-        let dec21 = sekki(&date(2025, 12, 21)).unwrap();
-        let dec22 = sekki(&date(2025, 12, 22)).unwrap();
-        assert!(
-            dec21 == Some("冬至") || dec22 == Some("冬至"),
-            "冬至2025: 12/21={dec21:?}, 12/22={dec22:?}"
-        );
+        // 2025年冬至: 2025-12-21 15:03 UTC = 12月22日 00:03 JST。光行差かΔTが抜けると21日になる
+        assert_eq!(sekki(&date(2025, 12, 21)).unwrap(), None);
+        assert_eq!(sekki(&date(2025, 12, 22)).unwrap(), Some("冬至"));
     }
 
     #[test]

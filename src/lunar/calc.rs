@@ -225,10 +225,12 @@ const JST_OFFSET: f64 = 9.0 / 24.0;
 
 /// JDE（TT 基準）を JST での暦日番号（JDN）に変換する。
 ///
+/// JST は UT から決まるので、TT から ΔT を引いてから 9 時間を足す。
+///
 /// - `jde: f64` — 変換元 JDE
 /// - returns: JST 基準の JDN。旧暦の月初日は朔が起きた JST 暦日と定義される。
 pub(crate) fn jde_to_jdn_jst(jde: f64) -> i64 {
-    (jde + JST_OFFSET + 0.5).floor() as i64
+    (date::jde_to_jd_ut(jde) + JST_OFFSET + 0.5).floor() as i64
 }
 
 /// `[jde_start, jde_end)` に含まれる二十四節気の `(JDE, インデックス)` 一覧を返す。
