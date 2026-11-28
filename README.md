@@ -17,21 +17,35 @@ JPL DE440 天体暦を用いて日本の旧暦（天保暦）を精密に算出�
 
 ## インストール
 
-> **Note:** `data/` ディレクトリ（DE440 変換済みバイナリ、約 46 MB）を含むため、現在 crates.io への公開はペンディング中です。
-
 ```toml
 [dependencies]
 rekichu = { git = "https://github.com/Ryo9899/rekichu" }
 ```
 
-初回ビルド前に DE440 バイナリを生成してください：
+### DE440のデータについて
+
+初回のビルドで、`build.rs`がDE440の変換済みデータ（約46MB）を[リリース`data-de440-v1`](https://github.com/Ryo9899/rekichu/releases/tag/data-de440-v1)からダウンロードし、SHA-256を確かめてからバイナリに埋め込みます。実行時にファイルを読むことはないので、できた実行ファイルはどこに置いても動きます（その代わり、約46MB大きくなります）。
+
+- **オフラインでビルドするとき**: `de440_emb.bin`、`de440_moon.bin`、`de440_sun.bin`を置いたディレクトリを、環境変数`REKICHU_DATA_DIR`に指定してください。
+- **データを自分で作るとき**: JPLの元データから、同じファイルを作れます。
 
 ```bash
 # JPLのDE440（1550〜2650年、約98MB）をdata/に置く
 curl -L -o data/linux_p1550p2650.440 https://ssd.jpl.nasa.gov/ftp/eph/planets/Linux/de440/linux_p1550p2650.440
-# data/de440_{emb,moon,sun}.binを生成
+# data/de440_{emb,moon,sun}.binを生成（リリースのファイルとSHA-256が一致する）
 cargo run -p convert-de440 --release
 ```
+
+---
+
+## 閏月の決め方
+
+天保暦の置閏法に従い、月も中気も日本標準時（JST）の暦日で扱います。月は朔の日から次の朔の前日まで、中気はその瞬間のJSTの日付が属する月に入ります。中気を含まない月を閏月とします。
+
+- 1870〜2072年の閏月は、keisan.site（「新こよみ便利帳」「暦日大鑑」と照合済み）の旧暦カレンダーと一致することを、テストで確かめている年があります。
+- 中気を含まない月が2つある年（2033年など）は、先の月を閏月にします。2033年は閏11月になり、日本カレンダー暦文化振興協会の推奨案と同じです。
+- 明治の改暦（1873年）より前は、JSTで逆算した値です。当時は京都の時刻で計算していたので、史実と合わない年があります（例: 1851〜1852年は史実では1852年閏2月）。
+- 2050年以降は、ΔT（地球の自転の遅れ）の予測値に頼るので、遠い未来ほど不確かになります。
 
 ---
 
@@ -77,7 +91,9 @@ MIT
 
 ## クレジット
 
-- 天体暦データ: [JPL DE440](https://ssd.jpl.nasa.gov/planets/eph_export.html)（NASA/JPL・パブリックドメイン）
+- 天体暦データ: NASA/JPL Solar System Dynamics. Data retrieved on 2026 November 28. [JPL Planetary and Lunar Ephemerides](https://ssd.jpl.nasa.gov/planets/eph_export.html)（DE440）
+    - JPLはこのサイトのデータをパブリックドメインとみなしています（[FAQ](https://ssd.jpl.nasa.gov/faq.html)）。
+    - 形式を変えただけで、係数の値はJPLのままです。NASA/Caltech/JPLが推奨するものではありません。
 - 開発支援: [Claude](https://claude.ai)（Anthropic）による設計・実装補助
 
 ---
@@ -92,19 +108,26 @@ A Rust library for Japanese lunisolar calendar conversion and traditional calend
 
 ## Installation
 
-> **Note:** The `data/` directory containing converted DE440 binaries (~46 MB) exceeds the crates.io size limit. Publishing to crates.io is pending a build-time download solution.
-
 ```toml
 [dependencies]
 rekichu = { git = "https://github.com/Ryo9899/rekichu" }
 ```
 
+On the first build, `build.rs` downloads the converted DE440 data (~46 MB) from the [`data-de440-v1` release](https://github.com/Ryo9899/rekichu/releases/tag/data-de440-v1), checks its SHA-256 and embeds it in the binary. Nothing is read at run time, so the resulting executable works anywhere (and is about 46 MB larger).
+
+- **Offline builds:** set `REKICHU_DATA_DIR` to a directory containing `de440_emb.bin`, `de440_moon.bin` and `de440_sun.bin`.
+- **Building the data yourself:** the same files can be produced from JPL's original file.
+
 ```bash
 # Download JPL DE440 (1550–2650, ~98 MB) into data/
 curl -L -o data/linux_p1550p2650.440 https://ssd.jpl.nasa.gov/ftp/eph/planets/Linux/de440/linux_p1550p2650.440
-# Generate data/de440_{emb,moon,sun}.bin
+# Generate data/de440_{emb,moon,sun}.bin (same SHA-256 as the release files)
 cargo run -p convert-de440 --release
 ```
+
+## Leap months
+
+Following the Tenpō calendar's rule, months and principal solar terms (中気) are counted by calendar day in JST. A month runs from the day of a new moon to the day before the next one, and a 中気 belongs to the month containing its JST date. A month without a 中気 is a leap month. When two months lack a 中気 (e.g. 2033), the first one becomes the leap month, which gives 閏11月 for 2033. Dates before 1873 are computed backwards in JST and can differ from the historical calendar, which used Kyoto time. Dates after 2050 depend on predicted ΔT.
 
 ## Usage
 
@@ -125,5 +148,5 @@ MIT
 
 ## Credits
 
-- Ephemeris data: [JPL DE440](https://ssd.jpl.nasa.gov/planets/eph_export.html) (NASA/JPL, public domain)
+- Ephemeris data: NASA/JPL Solar System Dynamics. Data retrieved on 2026 November 28. [JPL Planetary and Lunar Ephemerides](https://ssd.jpl.nasa.gov/planets/eph_export.html) (DE440). JPL considers the data on its site public domain ([FAQ](https://ssd.jpl.nasa.gov/faq.html)). The data were reformatted only; the coefficients are JPL's values. Use of these data does not imply NASA/Caltech/JPL endorsement.
 - Development assisted by [Claude](https://claude.ai) (Anthropic)
