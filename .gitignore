@@ -2,3 +2,4 @@
 /data/*.bin
 /data/shuku_memo_private.toml
 /.claude/
+/data/*.440

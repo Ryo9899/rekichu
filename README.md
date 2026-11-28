@@ -27,6 +27,9 @@ rekichu = { git = "https://github.com/Ryo9899/rekichu" }
 初回ビルド前に DE440 バイナリを生成してください：
 
 ```bash
+# JPLのDE440（1550〜2650年、約98MB）をdata/に置く
+curl -L -o data/linux_p1550p2650.440 https://ssd.jpl.nasa.gov/ftp/eph/planets/Linux/de440/linux_p1550p2650.440
+# data/de440_{emb,moon,sun}.binを生成
 cargo run -p convert-de440 --release
 ```
 
@@ -97,6 +100,9 @@ rekichu = { git = "https://github.com/Ryo9899/rekichu" }
 ```
 
 ```bash
+# Download JPL DE440 (1550–2650, ~98 MB) into data/
+curl -L -o data/linux_p1550p2650.440 https://ssd.jpl.nasa.gov/ftp/eph/planets/Linux/de440/linux_p1550p2650.440
+# Generate data/de440_{emb,moon,sun}.bin
 cargo run -p convert-de440 --release
 ```
 
