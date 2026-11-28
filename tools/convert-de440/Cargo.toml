@@ -1,0 +1,9 @@
+[package]
+name = "convert-de440"
+version = "0.1.0"
+edition = "2024"
+description = "JPL DE440のバイナリ（linux_p1550p2650.440）をrekichu用のdata/de440_*.binに変換する"
+license = "MIT"
+publish = false
+
+[dependencies]

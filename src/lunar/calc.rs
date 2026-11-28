@@ -136,22 +136,7 @@ pub(super) fn build_lunar_months(year: i32) -> Result<Vec<LunarMonth>, LunarCalE
     }
     sakus.push(saku_next); // 翌年冬至月朔を境界として追加
 
-    // 閏月インデックスを求める
-    //
-    // find_leap_month は UT 連続時刻で中気の所属区間を判定する。
-    // 中気と次の朔が同一 JST 暦日になる境界ケースでは UT 判定が NAOJ と異なる結果になる。
-    // JST オフセット（最大9時間）に起因する構造的な問題のため、ハードコードで補正する。
-    // 全7件は DE440 で検証済み（diag_verify_hardcodes 参照）。
-    let leap_idx = match year {
-        1992 => Some(5),  // 閏三月（小満1993 と五月朔が JST 同日）
-        2000 => Some(6),  // 閏四月（穀雨2001 と五月朔が JST 同日）
-        2013 => Some(11), // 閏九月（白露2014 と十月朔が JST 同日）
-        2019 => Some(6),  // 閏四月（夏至2020 と五月朔が JST 同日）
-        2024 => Some(8),  // 閏六月（処暑2025 と七月朔が JST 同日）
-        2030 => Some(5),  // 閏三月（小満2031 と四月朔が JST 同日）
-        2033 => Some(1),  // 閏十一月（大寒2034 と一月朔が JST 同日）
-        _ => find_leap_month(&sakus)?,
-    };
+    let leap_idx = find_leap_month(&sakus)?;
 
     // 最後の要素（境界）を除いた各朔に月番号を割り当てる
     let n = sakus.len();
@@ -199,6 +184,10 @@ pub(super) fn find_toji_month_saku(toji_jde: f64) -> Result<f64, LunarCalError> 
 
 /// 中気を含まない最初の月のインデックスを返す。平年または該当なしは `None`。
 ///
+/// 月も中気もJSTの暦日で扱う。月iは朔iの日から朔i+1の前日まで、中気はその瞬間のJSTの日付に属する。
+/// 中気が次の朔と同じ日の朔より前に起きても、その中気は次の月に入る。
+/// 中気のない月が2つある年（2033年など）は、先の月を閏月にする（2033年の推奨案に合わせる）。
+///
 /// - `sakus: &[f64]` — 朔 JDE の列（昇順、末尾は翌年冬至月朔）
 /// - returns: 閏月となる区間インデックス。平年は `None`。DE440 範囲外は `Err(OutOfRange)`。
 pub(super) fn find_leap_month(sakus: &[f64]) -> Result<Option<usize>, LunarCalError> {
@@ -207,15 +196,15 @@ pub(super) fn find_leap_month(sakus: &[f64]) -> Result<Option<usize>, LunarCalEr
     if n < 14 {
         return Ok(None);
     }
-    let chuukis = chuuki_in_range(sakus[0], sakus[n - 1])?;
-    for i in 0..n - 1 {
-        let has_chuuki = chuukis.iter().any(|&c| c >= sakus[i] && c < sakus[i + 1]);
-        if !has_chuuki {
-            return Ok(Some(i));
-        }
-    }
-    // 理論上到達しない（13 区間すべてに中気がある状況）
-    Ok(None)
+    // 朔と同じ日の朔より前に起きる中気も拾えるように、前後に1日ずつ広げて集める
+    let chuuki_days: Vec<i64> = chuuki_in_range(sakus[0] - 1.0, sakus[n - 1] + 1.0)?
+        .into_iter()
+        .map(jde_to_jdn_jst)
+        .collect();
+    let saku_days: Vec<i64> = sakus.iter().map(|&s| jde_to_jdn_jst(s)).collect();
+    Ok(saku_days
+        .windows(2)
+        .position(|month| !chuuki_days.iter().any(|&d| d >= month[0] && d < month[1])))
 }
 
 // ── 変換ユーティリティ ──────────────────────────────────────────────────────
@@ -225,10 +214,12 @@ const JST_OFFSET: f64 = 9.0 / 24.0;
 
 /// JDE（TT 基準）を JST での暦日番号（JDN）に変換する。
 ///
+/// JST は UT から決まるので、TT から ΔT を引いてから 9 時間を足す。
+///
 /// - `jde: f64` — 変換元 JDE
 /// - returns: JST 基準の JDN。旧暦の月初日は朔が起きた JST 暦日と定義される。
 pub(crate) fn jde_to_jdn_jst(jde: f64) -> i64 {
-    (jde + JST_OFFSET + 0.5).floor() as i64
+    (date::jde_to_jd_ut(jde) + JST_OFFSET + 0.5).floor() as i64
 }
 
 /// `[jde_start, jde_end)` に含まれる二十四節気の `(JDE, インデックス)` 一覧を返す。

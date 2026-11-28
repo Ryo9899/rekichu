@@ -43,27 +43,31 @@ mod tests {
     #[case(2023,  9,  29, ld(2023,  8, false, 15))]
     #[case(2024,  9,  17, ld(2024,  8, false, 15))]
     #[case(2025, 10,   6, ld(2025,  8, false, 15))]
-    // ── 閏月 1日（網羅・NAOJ または中国暦で確認済み） ──
-    #[case(1993,  4,  22, ld(1993,  3, true,   1))] // 閏三月 (1992 HC)
-    #[case(1995, 10,  24, ld(1995,  9, true,   1))] // 閏九月
-    #[case(1998,  7,  23, ld(1998,  6, true,   1))] // 閏六月
-    #[case(2001,  5,  23, ld(2001,  4, true,   1))] // 閏四月 (2000 HC)
+    // ── 閏月 1日（JSTの暦日で判定。★はkeisan.siteで確認済み） ──
+    #[case(1870, 11,  23, ld(1870, 10, true,   1))] // 閏十月 ★（天保暦の史実とも一致）
+    #[case(1984, 11,  23, ld(1984, 10, true,   1))] // 閏十月 ★
+    #[case(1993,  4,  22, ld(1993,  3, true,   1))] // 閏三月
+    #[case(1995,  9,  25, ld(1995,  8, true,   1))] // 閏八月 ★
+    #[case(1998,  6,  24, ld(1998,  5, true,   1))] // 閏五月 ★
+    #[case(2001,  5,  23, ld(2001,  4, true,   1))] // 閏四月
     #[case(2004,  3,  21, ld(2004,  2, true,   1))] // 閏二月
     #[case(2006,  8,  24, ld(2006,  7, true,   1))] // 閏七月
     #[case(2009,  6,  23, ld(2009,  5, true,   1))] // 閏五月
-    #[case(2012,  5,  21, ld(2012,  4, true,   1))] // 閏四月
-    #[case(2014, 10,  24, ld(2014,  9, true,   1))] // 閏九月 (2013 HC)
-    #[case(2017,  7,  23, ld(2017,  6, true,   1))] // 閏六月
-    #[case(2020,  5,  23, ld(2020,  4, true,   1))] // 閏四月 (2019 HC)
+    #[case(2012,  4,  21, ld(2012,  3, true,   1))] // 閏三月 ★
+    #[case(2014, 10,  24, ld(2014,  9, true,   1))] // 閏九月
+    #[case(2017,  6,  24, ld(2017,  5, true,   1))] // 閏五月 ★
+    #[case(2020,  5,  23, ld(2020,  4, true,   1))] // 閏四月
     #[case(2020,  6,  20, ld(2020,  4, true,  29))]
     #[case(2020,  6,  21, ld(2020,  5, false,  1))]
     #[case(2023,  3,  22, ld(2023,  2, true,   1))] // 閏二月
-    #[case(2025,  7,  25, ld(2025,  6, true,   1))] // 閏六月 (2024 HC, NAOJ確認)
+    #[case(2025,  7,  25, ld(2025,  6, true,   1))] // 閏六月 (NAOJ確認)
     #[case(2025,  8,  23, ld(2025,  7, false,  1))] // 七月（閏六月の翌月）
     #[case(2028,  6,  23, ld(2028,  5, true,   1))] // 閏五月
-    #[case(2031,  4,  22, ld(2031,  3, true,   1))] // 閏三月 (2030 HC)
+    #[case(2031,  4,  22, ld(2031,  3, true,   1))] // 閏三月
     #[case(2036,  7,  23, ld(2036,  6, true,   1))] // 閏六月
     #[case(2039,  6,  22, ld(2039,  5, true,   1))] // 閏五月
+    #[case(2047,  6,  23, ld(2047,  5, true,   1))] // 閏五月 ★
+    #[case(2050,  4,  21, ld(2050,  3, true,   1))] // 閏三月 ★
     // ── 冬至月・年跨ぎ ──
     #[case(2022, 11,  24, ld(2022, 11, false,  1))]
     #[case(2022, 12,  23, ld(2022, 12, false,  1))]
@@ -72,6 +76,10 @@ mod tests {
     #[case(2024,  1,  11, ld(2023, 12, false,  1))]
     #[case(2024, 12,  31, ld(2024, 12, false,  1))]
     #[case(2025,  1,   1, ld(2024, 12, false,  2))]
+    // ── 朔がJST深夜の直前（2017-02-26 14:58 UTC = 23:58 JST、金環日食）──
+    // 光行差かΔTが抜けると朔が0時を越え、27日が1日になる
+    #[case(2017,  2,  26, ld(2017,  2, false,  1))]
+    #[case(2017,  2,  27, ld(2017,  2, false,  2))]
     // ── 月中日 ──
     #[case(2019,  2,  19, ld(2019,  1, false, 15))]
     #[case(2023,  2,   5, ld(2023,  1, false, 15))]
@@ -133,29 +141,33 @@ mod tests {
     #[case(ld(2023,  8, false, 15), 2023,  9,  29)]
     #[case(ld(2024,  8, false, 15), 2024,  9,  17)]
     #[case(ld(2025,  8, false, 15), 2025, 10,   6)]
-    // ── 閏月 1日（網羅・NAOJ または中国暦で確認済み） ──
-    #[case(ld(1993,  3, true,   1), 1993,  4,  22)] // 閏三月 (1992 HC)
+    // ── 閏月 1日（JSTの暦日で判定。★はkeisan.siteで確認済み） ──
+    #[case(ld(1870, 10, true,   1), 1870, 11,  23)] // 閏十月 ★（天保暦の史実とも一致）
+    #[case(ld(1984, 10, true,   1), 1984, 11,  23)] // 閏十月 ★
+    #[case(ld(1993,  3, true,   1), 1993,  4,  22)] // 閏三月
     #[case(ld(1993,  3, true,  10), 1993,  5,   1)]
-    #[case(ld(1995,  9, true,   1), 1995, 10,  24)] // 閏九月
-    #[case(ld(1998,  6, true,   1), 1998,  7,  23)] // 閏六月
-    #[case(ld(2001,  4, true,   1), 2001,  5,  23)] // 閏四月 (2000 HC)
+    #[case(ld(1995,  8, true,   1), 1995,  9,  25)] // 閏八月 ★
+    #[case(ld(1998,  5, true,   1), 1998,  6,  24)] // 閏五月 ★
+    #[case(ld(2001,  4, true,   1), 2001,  5,  23)] // 閏四月
     #[case(ld(2004,  2, true,   1), 2004,  3,  21)] // 閏二月
     #[case(ld(2006,  7, true,   1), 2006,  8,  24)] // 閏七月
     #[case(ld(2009,  5, true,   1), 2009,  6,  23)] // 閏五月
-    #[case(ld(2012,  4, true,   1), 2012,  5,  21)] // 閏四月
-    #[case(ld(2014,  9, true,   1), 2014, 10,  24)] // 閏九月 (2013 HC)
-    #[case(ld(2017,  6, true,   1), 2017,  7,  23)] // 閏六月
+    #[case(ld(2012,  3, true,   1), 2012,  4,  21)] // 閏三月 ★
+    #[case(ld(2014,  9, true,   1), 2014, 10,  24)] // 閏九月
+    #[case(ld(2017,  5, true,   1), 2017,  6,  24)] // 閏五月 ★
     #[case(ld(2020,  4, false,  1), 2020,  4,  23)]
-    #[case(ld(2020,  4, true,   1), 2020,  5,  23)] // 閏四月 (2019 HC)
+    #[case(ld(2020,  4, true,   1), 2020,  5,  23)] // 閏四月
     #[case(ld(2020,  4, true,  29), 2020,  6,  20)]
     #[case(ld(2020,  5, false,  1), 2020,  6,  21)]
     #[case(ld(2023,  2, true,   1), 2023,  3,  22)] // 閏二月
-    #[case(ld(2025,  6, true,   1), 2025,  7,  25)] // 閏六月 (2024 HC, NAOJ確認)
+    #[case(ld(2025,  6, true,   1), 2025,  7,  25)] // 閏六月 (NAOJ確認)
     #[case(ld(2025,  7, false,  1), 2025,  8,  23)] // 七月（閏六月の翌月）
     #[case(ld(2028,  5, true,   1), 2028,  6,  23)] // 閏五月
-    #[case(ld(2031,  3, true,   1), 2031,  4,  22)] // 閏三月 (2030 HC)
+    #[case(ld(2031,  3, true,   1), 2031,  4,  22)] // 閏三月
     #[case(ld(2036,  6, true,   1), 2036,  7,  23)] // 閏六月
     #[case(ld(2039,  5, true,   1), 2039,  6,  22)] // 閏五月
+    #[case(ld(2047,  5, true,   1), 2047,  6,  23)] // 閏五月 ★
+    #[case(ld(2050,  3, true,   1), 2050,  4,  21)] // 閏三月 ★
     // ── 冬至月・年跨ぎ ──
     #[case(ld(2022, 11, false,  1), 2022, 11,  24)]
     #[case(ld(2022, 12, false,  1), 2022, 12,  23)]
@@ -224,77 +236,6 @@ mod tests {
                     "{:>6}  閏{:>2}月  {:>12}  旧暦{}年閏{}月1日",
                     year, m.month, date_str, lunar_year, m.month
                 );
-            }
-        }
-    }
-
-    /// 1552〜2649 年：JST 境界によるハードコード要否を全走査する
-    ///
-    /// 実行: cargo test -p kernel -- --ignored --nocapture diag_find_hc_1552_to_2649
-    #[test]
-    #[ignore]
-    fn diag_find_hc_1552_to_2649() {
-        let existing_hc = [1992_i32, 2000, 2013, 2019, 2024, 2030, 2033];
-        let mut new_hc: Vec<(i32, usize)> = Vec::new();
-
-        for year in 1552..=2649_i32 {
-            let toji_this = find_toji(year).unwrap();
-            let toji_next = find_toji(year + 1).unwrap();
-            let saku_this = find_toji_month_saku(toji_this).unwrap();
-            let saku_next = find_toji_month_saku(toji_next).unwrap();
-
-            const SYNODIC: f64 = 29.530588861;
-            let mut sakus: Vec<f64> = {
-                let mut v = Vec::with_capacity(15);
-                let mut cur = saku_this;
-                for _ in 0..15 {
-                    if cur >= saku_next - 1.0 {
-                        break;
-                    }
-                    v.push(cur);
-                    cur = find_saku(cur + SYNODIC).unwrap();
-                }
-                v
-            };
-            sakus.push(saku_next);
-
-            if sakus.len() < 14 {
-                continue; // 平年スキップ
-            }
-
-            let chuukis = chuuki_in_range(sakus[0], *sakus.last().unwrap()).unwrap();
-            let n = sakus.len();
-            let natural = find_leap_month(&sakus).unwrap();
-
-            for i in 0..n - 1 {
-                for &c in &chuukis {
-                    if c >= sakus[i]
-                        && c < sakus[i + 1]
-                        && jde_to_jdn_jst(c) == jde_to_jdn_jst(sakus[i + 1])
-                        && natural != Some(i)
-                    {
-                        let month_name = ((9 + i) % 12 + 1) as u8;
-                        let is_existing = existing_hc.contains(&year);
-                        let tag = if is_existing { "既存HC" } else { "新規HC" };
-                        println!(
-                            "[{tag}] {year} => Some({i}),  // 閏{month_name}月  \
-                             (natural={natural:?})"
-                        );
-                        if !is_existing {
-                            new_hc.push((year, i));
-                        }
-                    }
-                }
-            }
-        }
-
-        println!("\n--- 新規HCまとめ ---");
-        if new_hc.is_empty() {
-            println!("  なし");
-        } else {
-            for (y, i) in &new_hc {
-                let m = ((9 + i) % 12 + 1) as u8;
-                println!("  {y} => Some({i}),  // 閏{m}月");
             }
         }
     }
@@ -389,147 +330,62 @@ mod tests {
         println!("  {:?}", gregorian_to_lunar(&g));
     }
 
-    /// HC年ごとに DE440 の自然判定が NAOJ 期待値と一致するか検証する診断テスト
+    /// 1583〜2647年: 閏月の判定方式（中気の瞬間で比べる / JSTの暦日で比べる）が食い違う年を全走査する
     ///
-    /// 実行: cargo test -p kernel -- --ignored --nocapture diag_verify_hardcodes
-    ///
-    /// 各 HC 年について:
-    ///   - sakus を HC なしで組み立て `find_leap_month` を呼ぶ
-    ///   - 得られた leap_idx を NAOJ 期待値と比較
-    ///   - 不一致なら境界の中気・朔の JST 時刻と差を表示
+    /// `find_leap_month`はJSTの暦日で判定する。旧方式の瞬間での判定はここで計算して比べる。
+    /// 実行: cargo test -- --ignored --nocapture diag_compare_leap_rules
     #[test]
     #[ignore]
-    fn diag_verify_hardcodes() {
-        // (year, expected_leap_idx, naoj_label)
-        let cases: &[(i32, Option<usize>, &str)] = &[
-            (1992, Some(5), "閏三月"),
-            (2000, Some(6), "閏四月"),
-            (2013, Some(11), "閏九月"),
-            (2019, Some(6), "閏四月"),
-            (2024, Some(8), "閏六月"),
-            (2030, Some(5), "閏三月"),
-            (2033, Some(1), "閏十一月"),
-        ];
-
-        // JDE → "YYYY-MM-DD HH:MM JST"
-        let fmt_jst = |jde: f64| -> String {
-            let jdn = jde_to_jdn_jst(jde);
-            let frac = (jde + 9.0 / 24.0 + 0.5).fract();
-            let h = (frac * 24.0) as u32;
-            let m = ((frac * 24.0 - h as f64) * 60.0) as u32;
-            format!("{} {:02}:{:02} JST", jdn_to_ymd(jdn), h, m)
+    fn diag_compare_leap_rules() {
+        let idx_to_month = |i: usize| ((9 + i) % 12 + 1) as u8;
+        let label = |idx: Option<usize>| {
+            idx.map(|i| format!("閏{}月", idx_to_month(i)))
+                .unwrap_or_else(|| "なし".into())
         };
 
-        println!("\n{}", "=".repeat(80));
-        println!("  diag_verify_hardcodes  DE440 自然判定 vs NAOJ 期待値");
-        println!("{}\n", "=".repeat(80));
-
-        let mut can_remove: Vec<i32> = Vec::new();
-        let mut still_needed: Vec<i32> = Vec::new();
-
-        for &(year, expected, naoj_label) in cases {
-            // sakus を HC なしで構築（build_lunar_months と同じロジック）
-            let toji_this = find_toji(year).unwrap();
-            let toji_next = find_toji(year + 1).unwrap();
-            let saku_this = find_toji_month_saku(toji_this).unwrap();
-            let saku_next = find_toji_month_saku(toji_next).unwrap();
-
-            const SYNODIC: f64 = 29.530588861;
-            let mut sakus: Vec<f64> = {
-                let mut v = Vec::with_capacity(15);
-                let mut cur = saku_this;
-                for _ in 0..15 {
-                    if cur >= saku_next - 1.0 {
-                        break;
-                    }
-                    v.push(cur);
-                    cur = find_saku(cur + SYNODIC).unwrap();
+        for year in 1583..=2647_i32 {
+            let saku_this = find_toji_month_saku(find_toji(year).unwrap()).unwrap();
+            let saku_next = find_toji_month_saku(find_toji(year + 1).unwrap()).unwrap();
+            let mut sakus = vec![saku_this];
+            while let Some(&last) = sakus.last() {
+                let next = find_saku(last + 29.530588861).unwrap();
+                if next >= saku_next - 1.0 {
+                    break;
                 }
-                v
-            };
-            sakus.push(saku_next);
-
-            let natural = find_leap_month(&sakus).unwrap();
-
-            let matches = natural == expected;
-            let status = if matches {
-                "OK  ← HC 不要かも"
-            } else {
-                "NG  ← HC 必要"
-            };
-
-            // leap_idx を月番号へ変換するクロージャ
-            let idx_to_month = |idx: usize| -> u8 { ((9 + idx) % 12 + 1) as u8 };
-
-            println!(
-                "--- {} 年 (NAOJ: {naoj_label}, 期待 idx={expected:?}) ---",
-                year
-            );
-            println!(
-                "  DE440 自然判定: {:?}{}  [{status}]",
-                natural,
-                natural
-                    .map(|i| format!(" = 閏{}月", idx_to_month(i)))
-                    .unwrap_or_default(),
-            );
-
-            if !matches {
-                still_needed.push(year);
-
-                // どの区間が問題かを特定して詳細表示
-                let chuukis = chuuki_in_range(sakus[0], *sakus.last().unwrap()).unwrap();
-                let n = sakus.len();
-
-                println!("  朔リスト ({} 個):", sakus.len());
-                for (i, &s) in sakus.iter().enumerate() {
-                    let has_c = chuukis
-                        .iter()
-                        .any(|&c| c >= s && (i + 1 < sakus.len()) && c < sakus[i + 1]);
-                    let marker = if Some(i) == natural {
-                        " ← DE440 閏"
-                    } else if Some(i) == expected {
-                        " ← NAOJ 閏"
-                    } else {
-                        ""
-                    };
-                    if i < sakus.len() - 1 {
-                        println!("    [{i:02}] 朔 {}  中気あり={}{marker}", fmt_jst(s), has_c,);
-                    } else {
-                        println!("    [{i:02}] 朔 {} (境界)", fmt_jst(s));
-                    }
-                }
-
-                // 中気リスト
-                println!("  中気リスト ({} 個):", chuukis.len());
-                for &c in &chuukis {
-                    // どの朔区間に入るか
-                    let interval = (0..n - 1).find(|&i| c >= sakus[i] && c < sakus[i + 1]);
-                    let in_saku = sakus
-                        .iter()
-                        .position(|&s| jde_to_jdn_jst(s) == jde_to_jdn_jst(c));
-                    println!(
-                        "    中気 {}  → 区間[{:?}]{}",
-                        fmt_jst(c),
-                        interval,
-                        if let Some(si) = in_saku {
-                            format!("  ★ 朔[{si}]と同日JST (差={:.2}h)", (sakus[si] - c) * 24.0)
-                        } else {
-                            String::new()
-                        }
-                    );
-                }
-            } else {
-                can_remove.push(year);
+                sakus.push(next);
             }
-            println!();
-        }
+            sakus.push(saku_next);
+            if sakus.len() < 14 {
+                continue; // 平年
+            }
 
-        println!("{}", "=".repeat(80));
-        println!("  結果サマリ");
-        println!("{}", "=".repeat(80));
-        println!("  HC 削除可能 : {:?}", can_remove);
-        println!("  HC 引き続き必要: {:?}", still_needed);
-        println!("{}\n", "=".repeat(80));
+            let chuukis = chuuki_in_range(sakus[0] - 1.0, *sakus.last().unwrap() + 1.0).unwrap();
+            let by_instant = sakus
+                .windows(2)
+                .position(|m| !chuukis.iter().any(|&c| c >= m[0] && c < m[1]));
+            let days: Vec<i64> = sakus.iter().map(|&s| jde_to_jdn_jst(s)).collect();
+            let without_chuuki: Vec<usize> = days
+                .windows(2)
+                .enumerate()
+                .filter(|(_, m)| {
+                    !chuukis.iter().any(|&c| {
+                        let d = jde_to_jdn_jst(c);
+                        d >= m[0] && d < m[1]
+                    })
+                })
+                .map(|(i, _)| i)
+                .collect();
+            let by_day = find_leap_month(&sakus).unwrap();
+
+            if by_instant != by_day || without_chuuki.len() != 1 {
+                println!(
+                    "{year}: 瞬間={} 暦日={} 中気のない月={:?}",
+                    label(by_instant),
+                    label(by_day),
+                    without_chuuki.iter().map(|&i| idx_to_month(i)).collect::<Vec<_>>(),
+                );
+            }
+        }
     }
 
     // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -541,8 +397,8 @@ mod tests {
     // 上限 2648: build_lunar_months(year) は find_toji(year+1) が必要。
     //   find_toji(2650) は Dec 22, 2650 ≈ JDE 2689317 > DE440 終端(2688976.5) を超えるため
     //   year=2649 は使用不可。year=2648 なら find_toji(2649) ≈ JDE 2688943 で安全。
-    // 1900〜2200 の検証済み HC7件は引き続き有効。それ以外の JST 境界年は
-    // 外部オラクルなしでは正否を確定できないため、ここでは構造整合性のみ検証する。
+    // 閏月の正否は、上の期待値テスト（keisan.siteで確認した年など）で確かめる。
+    // ここでは全期間の構造の整合性だけを検証する。
 
     /// 各年の月構造プロパティを検証（1583〜2648 年）
     ///
@@ -569,6 +425,10 @@ mod tests {
                     "year {year}: leap month exists but only {n} months"
                 ));
             }
+            // 暦日で判定すれば、13か月の年には必ず中気のない月がある（11月が2回出てくることはない）
+            if n == 13 && leap_count != 1 {
+                errors.push(format!("year {year}: 13 months but {leap_count} leap months"));
+            }
 
             let non_leap: Vec<u8> = months
                 .iter()
@@ -576,8 +436,7 @@ mod tests {
                 .map(|m| m.month)
                 .collect();
             let base: Vec<u8> = (11u8..=12).chain(1u8..=10).collect();
-            let extended: Vec<u8> = base.iter().copied().chain(std::iter::once(11u8)).collect();
-            if non_leap != base && non_leap != extended {
+            if non_leap != base {
                 errors.push(format!("year {year}: non-leap sequence {non_leap:?}"));
             }
 
@@ -622,14 +481,8 @@ mod tests {
 
         for year in 1583..=2648_i32 {
             let months = build_lunar_months(year).expect("build_lunar_months failed");
-            let leap_count = months.iter().filter(|m| m.is_leap).count();
-            let is_no_leap_13 = months.len() == 13 && leap_count == 0;
 
-            for (idx, m) in months.iter().enumerate() {
-                if is_no_leap_13 && idx == months.len() - 1 {
-                    continue;
-                }
-
+            for m in &months {
                 let jdn = jde_to_jdn_jst(m.saku_jde);
                 let date_str = jdn_to_ymd(jdn);
                 let greg = date::Date::from_jd(jdn as f64 - 0.5).unwrap();

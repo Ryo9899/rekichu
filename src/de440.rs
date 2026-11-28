@@ -1,7 +1,7 @@
 //! JPL DE440 を用いた太陽・月の地心黄道経度計算
 //!
-//! `tools/convert_de440` で生成した `data/de440_*.bin` を起動時に一度だけ読み込み、
-//! [`solar_longitude`] / [`lunar_longitude`] を提供する。
+//! `tools/convert-de440`で生成した`de440_*.bin`をバイナリに埋め込み（build.rsを参照）、
+//! 初回の呼び出しで一度だけ解析して、[`solar_longitude`] / [`lunar_longitude`] を提供する。
 //!
 //! # 座標変換の流れ
 //! DE440 は ICRF（赤道 J2000.0）で位置を提供する。
@@ -37,6 +37,9 @@ pub struct OutOfRangeError {
 /// DE440 の地球/月質量比（変換ツールの出力値）
 const EMRAT: f64 = 81.300_568_221_497_22;
 
+/// 1 AU [km]（DE440のヘッダーの値。IAU 2012の定義値）
+const AU_KM: f64 = 149_597_870.7;
+
 /// J2000.0 の平均黄道傾斜角 [rad]
 const EPS_J2000: f64 = 23.439_291_111_1_f64 * std::f64::consts::PI / 180.0;
 
@@ -45,8 +48,10 @@ const KAPPA_ARCSEC: f64 = 20.4898;
 
 const ARCSEC_TO_RAD: f64 = std::f64::consts::PI / (180.0 * 3600.0);
 
-/// 変換済みバイナリの置き場（コンパイル時に解決）
-const DATA_DIR: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/data");
+/// 変換済みバイナリ。build.rsがSHA-256を確かめてから`OUT_DIR`に置いたものを埋め込む
+static EMB_BIN: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/de440_emb.bin"));
+static MOON_BIN: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/de440_moon.bin"));
+static SUN_BIN: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/de440_sun.bin"));
 
 
 // データ構造
@@ -72,63 +77,74 @@ struct De440 {
 static DE440: OnceLock<De440> = OnceLock::new();
 
 
-// ファイル読み込み
+// バイナリの解析
 
-/// 変換済みバイナリを読み込んで [`BodyData`] を返す。
-///
-/// - `path: &str` — バイナリファイルパス
-/// - returns: 読み込んだ [`BodyData`]。ファイル欠損・フォーマット不正はパニック。
-fn load_body(path: &str) -> BodyData {
-    // ファイル読み込み
-    let data = std::fs::read(path).unwrap_or_else(|e| {
-        panic!(
-            "DE440 データ読み込み失敗 ({path}): {e}\n\
-            `cargo run -p convert-de440 --release` を実行して変換ファイルを生成してください。"
-        )
-    });
-
-    // 先頭8byteを読み込み
-    // Safety: スライスは定義により正確に4バイト
-    let n_records = u32::from_le_bytes(data[0..4].try_into().unwrap()) as usize; // レコード数
-    let n_coeffs = u32::from_le_bytes(data[4..8].try_into().unwrap()) as usize; // 各成分の係数の数
-
-    // 1レコードのByte数: t_start(8) + t_end(8) + coeffs(n_coeffs * 3成分 * 8)
-    let record_bytes = 16 + n_coeffs * 3 * 8;
-    assert_eq!(
-        data.len(),
-        8 + n_records * record_bytes,
-        "DE440 バイナリサイズ不正: {path}"
-    );
-
-    // レコード読み込み
-    // Safety: assert_eq! でバイナリ総サイズを検証済み。各スライスは必ず 8 バイト
-    let mut records = Vec::with_capacity(n_records);
-    for i in 0..n_records {
-        let base = 8 + i * record_bytes;
-        let t_start = f64::from_le_bytes(data[base..base + 8].try_into().unwrap());
-        let t_end = f64::from_le_bytes(data[base + 8..base + 16].try_into().unwrap());
-        let mut coeffs = vec![0.0f64; n_coeffs * 3];
-        for (c, coeff) in coeffs.iter_mut().enumerate() {
-            let off = base + 16 + c * 8;
-            *coeff = f64::from_le_bytes(data[off..off + 8].try_into().unwrap());
-        }
-        records.push(Record {
-            t_start,
-            t_end,
-            coeffs,
-        });
-    }
-    BodyData { n_coeffs, records }
+/// 変換済みバイナリの形式が正しくないエラー
+#[derive(Debug, Clone, PartialEq, thiserror::Error)]
+enum FormatError {
+    #[error("ヘッダー（8バイト）より短い: {0}バイト")]
+    TooShort(usize),
+    #[error("レコードが0件")]
+    NoRecords,
+    #[error("サイズがヘッダーと合わない（期待 {expected}バイト、実際 {actual}バイト）")]
+    SizeMismatch { expected: usize, actual: usize },
 }
 
-/// 起動時に一度だけ読み込んだ DE440 データへの参照を返す。
+/// 変換済みバイナリを解析して [`BodyData`] を返す。
 ///
-/// - returns: 静的参照 `&De440`。初回呼び出し時にバイナリを読み込む。
+/// 形式: `u32 n_records, u32 n_coeffs`のあとに、`f64 t_start, f64 t_end, f64 coeffs[n_coeffs × 3]`がn_records回並ぶ。
+///
+/// - `bytes: &[u8]` — バイナリ全体
+/// - returns: 解析した [`BodyData`]。形式が正しくなければ `Err(FormatError)`。
+fn parse_body(bytes: &[u8]) -> Result<BodyData, FormatError> {
+    let read_u32 = |at: usize| {
+        let b: [u8; 4] = bytes[at..at + 4].try_into().expect("4バイトのスライスを取っている");
+        u32::from_le_bytes(b) as usize
+    };
+    if bytes.len() < 8 {
+        return Err(FormatError::TooShort(bytes.len()));
+    }
+    let (n_records, n_coeffs) = (read_u32(0), read_u32(4));
+    if n_records == 0 {
+        return Err(FormatError::NoRecords);
+    }
+
+    // 1レコード: t_start(8) + t_end(8) + coeffs(n_coeffs × 3成分 × 8)
+    let record_bytes = 16 + n_coeffs * 3 * 8;
+    let expected = 8 + n_records * record_bytes;
+    if bytes.len() != expected {
+        return Err(FormatError::SizeMismatch {
+            expected,
+            actual: bytes.len(),
+        });
+    }
+
+    let records = bytes[8..]
+        .chunks_exact(record_bytes)
+        .map(|rec| {
+            let mut values = rec.as_chunks::<8>().0.iter().map(|b| f64::from_le_bytes(*b));
+            let t_start = values.next().expect("レコードは16バイト以上ある");
+            let t_end = values.next().expect("レコードは16バイト以上ある");
+            Record {
+                t_start,
+                t_end,
+                coeffs: values.collect(),
+            }
+        })
+        .collect();
+    Ok(BodyData { n_coeffs, records })
+}
+
+/// 初回の呼び出しで一度だけ解析した DE440 データへの参照を返す。
+///
+/// - returns: 静的参照 `&De440`。
 fn de440() -> &'static De440 {
+    // build.rsがSHA-256を確かめたデータなので、形式は必ず正しい（docs.rsのビルドは計算を実行しない）
+    const VERIFIED: &str = "build.rsがSHA-256を確かめた変換済みデータは正しい形式をもつ";
     DE440.get_or_init(|| De440 {
-        emb: load_body(&format!("{DATA_DIR}/de440_emb.bin")),
-        moon: load_body(&format!("{DATA_DIR}/de440_moon.bin")),
-        sun: load_body(&format!("{DATA_DIR}/de440_sun.bin")),
+        emb: parse_body(EMB_BIN).expect(VERIFIED),
+        moon: parse_body(MOON_BIN).expect(VERIFIED),
+        sun: parse_body(SUN_BIN).expect(VERIFIED),
     })
 }
 
@@ -162,9 +178,11 @@ fn chebyshev(c: &[f64], x: f64) -> f64 {
 /// - returns: 対応するレコード。範囲外は `Err(OutOfRangeError)`。
 fn find_record(body: &BodyData, jde: f64) -> Result<&Record, OutOfRangeError> {
     let recs = &body.records;
-    // Safety: load_body は必ず 1 件以上のレコードを持つ
-    let t_start = recs[0].t_start;
-    let t_end = recs.last().unwrap().t_end;
+    let (first, last) = recs
+        .first()
+        .zip(recs.last())
+        .expect("parse_bodyがレコード0件のデータを拒否している");
+    let (t_start, t_end) = (first.t_start, last.t_end);
     if jde < t_start || jde >= t_end {
         return Err(OutOfRangeError { jde, t_start, t_end });
     }
@@ -172,12 +190,12 @@ fn find_record(body: &BodyData, jde: f64) -> Result<&Record, OutOfRangeError> {
     Ok(&recs[idx])
 }
 
-/// チェビシェフ補間で XYZ 位置ベクトルを返す（DE440 内部単位 = AU）。
+/// チェビシェフ補間でXYZ位置ベクトルを返す。係数はJPLのままkm単位。
 ///
 /// - `body: &BodyData` — 天体データ
 /// - `jde: f64`        — 評価する JDE
-/// - returns: `[x, y, z]` 位置ベクトル。範囲外は `Err(OutOfRangeError)`。
-fn get_xyz(body: &BodyData, jde: f64) -> Result<[f64; 3], OutOfRangeError> {
+/// - returns: `[x, y, z]`位置ベクトル [km]。範囲外は`Err(OutOfRangeError)`。
+fn position_km(body: &BodyData, jde: f64) -> Result<[f64; 3], OutOfRangeError> {
     let rec = find_record(body, jde)?;
     let nc = body.n_coeffs;
     // 区間 [t_start, t_end] を [-1, 1] に正規化
@@ -237,9 +255,9 @@ fn icrf_to_apparent_lon(xyz: [f64; 3], jde: f64, sun_dist_au: Option<f64>) -> f6
 pub fn solar_longitude(jde: f64) -> Result<f64, OutOfRangeError> {
     let d = de440();
 
-    let emb = get_xyz(&d.emb, jde)?;
-    let moon = get_xyz(&d.moon, jde)?;
-    let sun = get_xyz(&d.sun, jde)?;
+    let emb = position_km(&d.emb, jde)?;
+    let moon = position_km(&d.moon, jde)?;
+    let sun = position_km(&d.sun, jde)?;
 
     // 地球（重心）= EMB − 月 / (1 + EMRAT)
     let s = 1.0 / (1.0 + EMRAT);
@@ -252,10 +270,10 @@ pub fn solar_longitude(jde: f64) -> Result<f64, OutOfRangeError> {
     // 地心太陽ベクトル
     let geo_sun = [sun[0] - earth[0], sun[1] - earth[1], sun[2] - earth[2]];
 
-    // 太陽距離 [AU]（DE440 内部単位が AU と仮定）
-    let r = (geo_sun[0].powi(2) + geo_sun[1].powi(2) + geo_sun[2].powi(2)).sqrt();
+    // 太陽距離 [AU]。光行差κ/RのRはAUで与える
+    let dist_km = (geo_sun[0].powi(2) + geo_sun[1].powi(2) + geo_sun[2].powi(2)).sqrt();
 
-    Ok(icrf_to_apparent_lon(geo_sun, jde, Some(r)))
+    Ok(icrf_to_apparent_lon(geo_sun, jde, Some(dist_km / AU_KM)))
 }
 
 /// DE440 を使って月の地心黄道経度（度）を返す。
@@ -263,7 +281,7 @@ pub fn solar_longitude(jde: f64) -> Result<f64, OutOfRangeError> {
 /// - `jde: f64` — 評価 JDE
 /// - returns: 月黄道経度（度）。DE440 範囲外は `Err(OutOfRangeError)`。
 pub fn lunar_longitude(jde: f64) -> Result<f64, OutOfRangeError> {
-    let moon = get_xyz(&de440().moon, jde)?;
+    let moon = position_km(&de440().moon, jde)?;
     Ok(icrf_to_apparent_lon(moon, jde, None))
 }
 
@@ -296,4 +314,61 @@ fn nutation(jde: &date::JulianDateEphemeris) -> (f64, f64) {
         delta_psi_arcsec * ARCSEC_TO_RAD,
         delta_eps_arcsec * ARCSEC_TO_RAD,
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// n_records件・係数n_coeffs個のバイナリを作る（係数はレコード番号と同じ値）
+    fn body_bytes(n_records: u32, n_coeffs: u32) -> Vec<u8> {
+        let header = [n_records, n_coeffs].into_iter().flat_map(u32::to_le_bytes);
+        let records = (0..n_records).flat_map(|i| {
+            let t = 2451545.0 + 32.0 * i as f64;
+            [t, t + 32.0]
+                .into_iter()
+                .chain(std::iter::repeat_n(i as f64, n_coeffs as usize * 3))
+                .flat_map(f64::to_le_bytes)
+        });
+        header.chain(records).collect()
+    }
+
+    #[test]
+    fn parse_body_reads_records() {
+        let body = parse_body(&body_bytes(2, 3)).expect("正しい形式");
+        assert_eq!(body.n_coeffs, 3);
+        assert_eq!(body.records.len(), 2);
+        assert_eq!(body.records[1].t_start, 2451577.0);
+        assert_eq!(body.records[1].coeffs, vec![1.0; 9]);
+    }
+
+    #[test]
+    fn parse_body_rejects_truncated_header() {
+        assert_eq!(parse_body(&[0; 5]).err(), Some(FormatError::TooShort(5)));
+    }
+
+    #[test]
+    fn parse_body_rejects_no_records() {
+        assert_eq!(parse_body(&body_bytes(0, 3)).err(), Some(FormatError::NoRecords));
+    }
+
+    #[test]
+    fn parse_body_rejects_size_mismatch() {
+        let mut bytes = body_bytes(2, 3);
+        bytes.pop();
+        assert!(matches!(
+            parse_body(&bytes),
+            Err(FormatError::SizeMismatch { .. })
+        ));
+    }
+
+    /// 埋め込んだ実データが解析でき、DE440の範囲（1550〜2650年）を覆う
+    #[test]
+    fn embedded_data_covers_de440_range() {
+        let d = de440();
+        for body in [&d.emb, &d.moon, &d.sun] {
+            assert_eq!(body.records.first().map(|r| r.t_start), Some(2287184.5));
+            assert_eq!(body.records.last().map(|r| r.t_end), Some(2688976.5));
+        }
+    }
 }
