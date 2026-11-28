@@ -536,6 +536,71 @@ mod tests {
         println!("{}\n", "=".repeat(80));
     }
 
+    /// 1583〜2647年: 閏月の判定方式（中気の瞬間で比べる / JSTの暦日で比べる）の違いを全走査する
+    ///
+    /// 実行: cargo test -- --ignored --nocapture diag_compare_leap_rules
+    #[test]
+    #[ignore]
+    fn diag_compare_leap_rules() {
+        let hardcoded = |year: i32| match year {
+            1992 => Some(5),
+            2000 => Some(6),
+            2013 => Some(11),
+            2019 => Some(6),
+            2024 => Some(8),
+            2030 => Some(5),
+            2033 => Some(1),
+            _ => None,
+        };
+        let idx_to_month = |i: usize| ((9 + i) % 12 + 1) as u8;
+        let label = |idx: Option<usize>| {
+            idx.map(|i| format!("閏{}月", idx_to_month(i)))
+                .unwrap_or_else(|| "なし".into())
+        };
+
+        for year in 1583..=2647_i32 {
+            let saku_this = find_toji_month_saku(find_toji(year).unwrap()).unwrap();
+            let saku_next = find_toji_month_saku(find_toji(year + 1).unwrap()).unwrap();
+            let mut sakus = vec![saku_this];
+            while let Some(&last) = sakus.last() {
+                let next = find_saku(last + 29.530588861).unwrap();
+                if next >= saku_next - 1.0 {
+                    break;
+                }
+                sakus.push(next);
+            }
+            sakus.push(saku_next);
+            if sakus.len() < 14 {
+                continue; // 平年
+            }
+
+            let chuukis = chuuki_in_range(sakus[0], *sakus.last().unwrap()).unwrap();
+            let by_instant = find_leap_month(&sakus).unwrap();
+            // JSTの暦日: 月iは[朔iの日, 朔i+1の日)の日付をもつ
+            let days: Vec<i64> = sakus.iter().map(|&s| jde_to_jdn_jst(s)).collect();
+            let without_chuuki: Vec<usize> = (0..sakus.len() - 1)
+                .filter(|&i| {
+                    !chuukis.iter().any(|&c| {
+                        let d = jde_to_jdn_jst(c);
+                        d >= days[i] && d < days[i + 1]
+                    })
+                })
+                .collect();
+            let by_day = without_chuuki.first().copied();
+            let hc = hardcoded(year);
+
+            if by_instant != by_day || hc.is_some() || without_chuuki.len() != 1 {
+                println!(
+                    "{year}: 瞬間={} 暦日={} 中気のない月={:?} HC={}",
+                    label(by_instant),
+                    label(by_day),
+                    without_chuuki.iter().map(|&i| idx_to_month(i)).collect::<Vec<_>>(),
+                    hc.map(|_| label(hc)).unwrap_or_else(|| "-".into()),
+                );
+            }
+        }
+    }
+
     // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
     // 網羅テスト（1583〜2648 年・DE440 フルカバー範囲）
     // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
