@@ -5,12 +5,20 @@ edition = "2024"
 description = "Japanese lunisolar calendar conversion and traditional calendar annotations (六曜, 二十七宿, 干支, etc.)"
 license = "MIT"
 repository = "https://github.com/Ryo9899/rekichu"
+# DE440のデータ（46MB）はbuild.rsがリリースから取ってくるので、パッケージには入れない
+exclude = ["/data", "/tools"]
 
 [workspace]
 members = ["tools/convert-de440"]
 
 [dependencies]
 thiserror = "2.0.18"
+
+[build-dependencies]
+# DE440のデータをリリースから取ってくる（標準ライブラリにHTTPクライアントがないため）
+ureq = { version = "3.5", default-features = false, features = ["rustls", "platform-verifier"] }
+# 取ってきたデータの破損や取り違えを検出する
+sha2 = "0.11"
 
 [dev-dependencies]
 rstest = "0.26.1"
