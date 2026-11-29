@@ -66,18 +66,20 @@ struct Record {
 struct BodyData {
     n_records: usize,
     n_coeffs: usize,
-    /// ヘッダーを除いたレコード部分を8バイトずつ区切ったもの。レコードはt_startの昇順
+    /// ヘッダーを除いたレコード部分を8バイトずつ区切ったもの。レコードは等間隔で、t_startの昇順
     words: &'static [[u8; 8]],
+    /// 最初のレコードのt_start
+    t_start: f64,
+    /// 最後のレコードのt_end
+    t_end: f64,
+    /// 1レコードの幅 [日]（最初のレコードの値）
+    interval: f64,
 }
 
 impl BodyData {
     /// 1レコードの語数: t_start, t_end, 係数(n_coeffs × 3成分)
     fn record_words(&self) -> usize {
         2 + self.n_coeffs * 3
-    }
-
-    fn t_start(&self, i: usize) -> f64 {
-        f64::from_le_bytes(self.words[i * self.record_words()])
     }
 
     /// `i`番目のレコードを返す。`i`は`n_records`未満であること。
@@ -146,10 +148,18 @@ fn parse_body(bytes: &'static [u8]) -> Result<BodyData, FormatError> {
 
     // 大きさを確かめたので、レコード部分はちょうど8バイトで割り切れる
     let (words, _) = bytes[8..].as_chunks::<8>();
+    // 範囲と幅は最初と最後のレコードだけから決める。全レコードが等間隔かを
+    // ここで確かめると埋め込みデータの全ページを触ることになるので、
+    // 埋め込みデータのテストで確かめ、find_recordでも引いたレコードを確かめる
+    let time = |word: usize| f64::from_le_bytes(words[word]);
+    let last_t_end = (n_records - 1) * (record_bytes / 8) + 1;
     Ok(BodyData {
         n_records,
         n_coeffs,
         words,
+        t_start: time(0),
+        t_end: time(last_t_end),
+        interval: time(1) - time(0),
     })
 }
 
@@ -189,35 +199,33 @@ fn chebyshev(c: &[[u8; 8]], x: f64) -> f64 {
     coeff(0) + x * d1 - d2
 }
 
-/// JDE を含むレコードを二分探索で返す。
+/// JDE を含むレコードを返す。レコードは等間隔なので、番号を割り算で求める。
 ///
 /// - `body: &BodyData` — 探索対象の天体データ
 /// - `jde: f64`        — 評価する JDE
 /// - returns: 対応するレコード。範囲外は `Err(OutOfRangeError)`。
 fn find_record(body: &BodyData, jde: f64) -> Result<Record, OutOfRangeError> {
-    // parse_bodyがレコード0件のデータを拒否しているので、n_records - 1は0以上
-    let (t_start, t_end) = (body.t_start(0), body.record(body.n_records - 1).t_end);
-    if jde < t_start || jde >= t_end {
+    let (t_start, t_end) = (body.t_start, body.t_end);
+    if !(t_start..t_end).contains(&jde) {
         return Err(OutOfRangeError {
             jde,
             t_start,
             t_end,
         });
     }
-    // t_start <= jde となる最後のレコードを探す（スライスのpartition_pointと同じ考え方）。
-    // レコードの大きさはn_coeffsで決まり、実行時にしかわからない。レコードの型付きの
-    // スライスにできず、partition_pointを使えないので自分で書く。
-    // 不変条件: lo未満はt_start <= jde、hi以上はt_start > jde
-    let (mut lo, mut hi) = (0, body.n_records);
-    while lo < hi {
-        let mid = lo + (hi - lo) / 2;
-        if body.t_start(mid) <= jde {
-            lo = mid + 1;
-        } else {
-            hi = mid;
-        }
-    }
-    Ok(body.record(lo.saturating_sub(1)))
+    // 範囲の中なので商は0以上。最後のレコードの終わりの近くで丸めて
+    // n_recordsになることがあっても、最後のレコードに収める
+    // （parse_bodyがレコード0件のデータを拒否しているので、n_records - 1は0以上）
+    let i = (((jde - t_start) / body.interval) as usize).min(body.n_records - 1);
+    let rec = body.record(i);
+    assert!(
+        (rec.t_start..rec.t_end).contains(&jde),
+        "レコードは等間隔で隙間がない（埋め込みデータのテストで確かめている）: \
+         JDE {jde}に{i}番目のレコード[{}, {})を引いた",
+        rec.t_start,
+        rec.t_end,
+    );
+    Ok(rec)
 }
 
 /// チェビシェフ補間でXYZ位置ベクトルを返す。係数はJPLのままkm単位。
@@ -412,8 +420,37 @@ mod tests {
     fn embedded_data_covers_de440_range() {
         let d = de440();
         for body in [&d.emb, &d.moon, &d.sun] {
-            assert_eq!(body.record(0).t_start, 2287184.5);
-            assert_eq!(body.record(body.n_records - 1).t_end, 2688976.5);
+            assert_eq!(body.t_start, 2287184.5);
+            assert_eq!(body.t_end, 2688976.5);
         }
+    }
+
+    /// find_recordが割り算で番号を出す前提: 埋め込んだ実データの全レコードが等間隔で隙間がない
+    #[test]
+    fn embedded_records_are_evenly_spaced() {
+        let d = de440();
+        for (body, interval) in [(&d.emb, 16.0), (&d.moon, 4.0), (&d.sun, 16.0)] {
+            assert_eq!(body.interval, interval);
+            let uneven = (0..body.n_records)
+                .map(|i| (i, body.record(i)))
+                .find(|(i, rec)| {
+                    let expected_start = body.t_start + *i as f64 * interval;
+                    (rec.t_start, rec.t_end) != (expected_start, expected_start + interval)
+                })
+                .map(|(i, rec)| (i, rec.t_start, rec.t_end));
+            assert_eq!(uneven, None);
+        }
+    }
+
+    /// 等間隔でないデータでは、間違ったレコードを黙って返さずに止まる
+    #[test]
+    #[should_panic(expected = "レコードは等間隔で隙間がない")]
+    fn find_record_panics_on_uneven_records() {
+        // 1番目のレコードの区間を[2451577, 2451609)から[2451590, 2451609)に変える
+        let mut bytes = body_bytes(3, 1).to_vec();
+        let at = 8 + 8 * (2 + 3);
+        bytes[at..at + 8].copy_from_slice(&2451590.0_f64.to_le_bytes());
+        let body = parse_body(bytes.leak()).expect("形式は正しい");
+        let _ = find_record(&body, 2451580.0);
     }
 }
