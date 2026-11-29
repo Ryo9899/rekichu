@@ -5,6 +5,8 @@ pub enum DateError {
     InvalidJulianDay,
     #[error("Month must be between 1 and 12")]
     InvalidMonth,
+    #[error("{year}年{month}月{day}日は存在しない日付です")]
+    InvalidDay { year: i32, month: u8, day: u8 },
 }
 
 /// 日付（新暦）。1582-10-15以降はグレゴリオ暦、それより前はユリウス暦。
@@ -21,18 +23,20 @@ impl Date {
     // JST正午 = UTC 03:00 = 3/24 日
     const JST_NOON_UT: f64 = 3.0 / 24.0;
 
-    /// グレゴリオ暦の年月日から [`Date`] を生成する。
+    /// 年月日から [`Date`] を生成する。
     ///
     /// - `year: i32`  — 年
     /// - `month: u8`  — 月（1〜12）
-    /// - `day: u8`    — 日
-    /// - returns: `Ok(Date)`。月が範囲外なら `Err(InvalidMonth)`。
+    /// - `day: u8`    — 日（1〜その月の日数）
+    /// - returns: `Ok(Date)`。月が範囲外なら `Err(InvalidMonth)`、存在しない日なら `Err(InvalidDay)`。
+    ///   改暦で消えた1582-10-05〜14も`Err(InvalidDay)`。
     pub fn from_ymd(year: i32, month: u8, day: u8) -> Result<Self, DateError> {
-        Ok(Self {
-            year,
-            month: Month::new(month)?,
-            day,
-        })
+        let m = Month::new(month)?;
+        let in_gap = year == 1582 && month == 10 && (5..=14).contains(&day);
+        if day == 0 || day > days_in_month(year, m) || in_gap {
+            return Err(DateError::InvalidDay { year, month, day });
+        }
+        Ok(Self { year, month: m, day })
     }
 
     /// 年を返す。
@@ -101,7 +105,8 @@ impl Date {
         let month: u8 = self.month.into();
         let decimal_day = self.day as f64 + Self::JST_NOON_UT;
         let (y, m) = if month == 1 || month == 2 {
-            ((self.year - 1) as f64, (month + 12) as f64)
+            // 先にf64にしてから引く（i32::MINでもオーバーフローしない）
+            (self.year as f64 - 1.0, (month + 12) as f64)
         } else {
             (self.year as f64, month as f64)
         };
@@ -128,6 +133,28 @@ impl Date {
         } else {
             CalType::Julian
         }
+    }
+}
+
+/// 閏年かどうかを返す。1582年までユリウス暦（4年ごと）、1583年からグレゴリオ暦（400年ルール）。
+///
+/// 1582年はどちらの暦でも平年なので、2月を含む年単位で切り替えてよい。
+fn is_leap_year(year: i32) -> bool {
+    let divisible = |n: i32| year.rem_euclid(n) == 0;
+    if year > 1582 {
+        divisible(4) && (!divisible(100) || divisible(400))
+    } else {
+        divisible(4)
+    }
+}
+
+/// その月の日数を返す。
+fn days_in_month(year: i32, month: Month) -> u8 {
+    match u8::from(month) {
+        2 if is_leap_year(year) => 29,
+        2 => 28,
+        4 | 6 | 9 | 11 => 30,
+        _ => 31,
     }
 }
 
@@ -364,5 +391,42 @@ mod tests {
         assert_eq!(new_d.year(), year);
         assert_eq!(u8::from(new_d.month()), month);
         assert_eq!(new_d.day(), day);
+    }
+
+    /// 存在する日付は作れる（閏日・ユリウス暦の閏日・改暦の前後）
+    #[rstest]
+    #[case(2024, 2, 29)]
+    #[case(2000, 2, 29)]
+    #[case(1500, 2, 29)] // ユリウス暦では100で割り切れても閏年
+    #[case(2025, 12, 31)]
+    #[case(1582, 10, 4)]
+    #[case(1582, 10, 15)]
+    #[case(i32::MIN, 1, 1)]
+    fn test_from_ymd_accepts_valid_day(#[case] year: i32, #[case] month: u8, #[case] day: u8) {
+        assert!(Date::from_ymd(year, month, day).is_ok());
+    }
+
+    /// 存在しない日付はInvalidDayになる
+    #[rstest]
+    #[case(2025, 2, 29)]
+    #[case(1900, 2, 29)] // グレゴリオ暦の100年ルール
+    #[case(2026, 2, 31)]
+    #[case(2026, 4, 31)]
+    #[case(2026, 1, 0)]
+    #[case(2026, 1, 32)]
+    #[case(1582, 10, 5)] // 改暦で消えた10日間
+    #[case(1582, 10, 14)]
+    fn test_from_ymd_rejects_invalid_day(#[case] year: i32, #[case] month: u8, #[case] day: u8) {
+        assert!(matches!(
+            Date::from_ymd(year, month, day),
+            Err(DateError::InvalidDay { .. })
+        ));
+    }
+
+    /// `i32::MIN`年の1月でもJDの計算でオーバーフローしない
+    #[test]
+    fn test_to_julian_date_does_not_overflow() {
+        let d = Date::from_ymd(i32::MIN, 1, 1).unwrap();
+        assert!(d.to_julian_date().is_finite());
     }
 }
