@@ -81,6 +81,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
+暦注は文字列ではなく型（`Eto`・`Rokuyou`・`Shuku`・`Sekki`）で返ります。どれも`Display`と`name()`で漢字の名前になり、`Rokuyou`と`Sekki`は`match`で分岐できます。
+
 ---
 
 ## ライセンス
@@ -141,6 +143,8 @@ let lunar = gregorian_to_lunar(&date)?;
 let ann = annotate(&date)?;
 // ann.eto / ann.rokuyou / ann.shuku / ann.sekki
 ```
+
+The annotations are typed values (`Eto`, `Rokuyou`, `Shuku`, `Sekki`) rather than strings. Each one gives its kanji name through `Display` and `name()`, and `Rokuyou` and `Sekki` can be matched on.
 
 ## License
 
