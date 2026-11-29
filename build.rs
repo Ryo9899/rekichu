@@ -19,20 +19,31 @@ type Result<T> = std::result::Result<T, Box<dyn Error>>;
 /// 変換済みデータを置いているリリース
 const RELEASE_URL: &str = "https://github.com/Ryo9899/rekichu/releases/download/data-de440-v1";
 
-/// (ファイル名, SHA-256)。`cargo run -p convert-de440`の出力と同じ値
-const FILES: [(&str, &str); 3] = [
-    (
-        "de440_emb.bin",
-        "9672d050c29d5bd48747e5b7ffed0407845c826a7e7ed5ae2c1ffbcf175a4e34",
-    ),
-    (
-        "de440_moon.bin",
-        "5d948762b92245c8ac7386173be4aa1d05376c8a080f27d710ca01054d692487",
-    ),
-    (
-        "de440_sun.bin",
-        "5bad5e775c94a5a37287b714e7ea95fd97540783f7b644a3f19525704d76fada",
-    ),
+/// 用意するファイル1つ分の期待値
+struct DataFile {
+    name: &'static str,
+    /// バイト数。ダウンロードでこれより多くは読まない
+    size: u64,
+    /// `cargo run -p convert-de440`の出力と同じ値
+    sha256: &'static str,
+}
+
+const FILES: [DataFile; 3] = [
+    DataFile {
+        name: "de440_emb.bin",
+        size: 8_236_744,
+        sha256: "9672d050c29d5bd48747e5b7ffed0407845c826a7e7ed5ae2c1ffbcf175a4e34",
+    },
+    DataFile {
+        name: "de440_moon.bin",
+        size: 32_946_952,
+        sha256: "5d948762b92245c8ac7386173be4aa1d05376c8a080f27d710ca01054d692487",
+    },
+    DataFile {
+        name: "de440_sun.bin",
+        size: 7_031_368,
+        sha256: "5bad5e775c94a5a37287b714e7ea95fd97540783f7b644a3f19525704d76fada",
+    },
 ];
 
 fn main() -> Result<()> {
@@ -52,23 +63,27 @@ fn main() -> Result<()> {
     if std::env::var_os("DOCS_RS").is_some() {
         return FILES
             .iter()
-            .try_for_each(|(name, _)| Ok(fs::write(out_dir.join(name), [])?));
+            .try_for_each(|file| Ok(fs::write(out_dir.join(file.name), [])?));
     }
 
     let user_dir = std::env::var_os("REKICHU_DATA_DIR").map(PathBuf::from);
     FILES
         .iter()
-        .try_for_each(|&(name, sha)| prepare(name, sha, &out_dir, user_dir.as_deref(), &local_dir))
+        .try_for_each(|file| prepare(file, &out_dir, user_dir.as_deref(), &local_dir))
 }
 
 /// 1ファイルを`out_dir`に用意する。すでに正しいファイルがあれば何もしない。
 fn prepare(
-    name: &str,
-    sha: &str,
+    file: &DataFile,
     out_dir: &Path,
     user_dir: Option<&Path>,
     local_dir: &Path,
 ) -> Result<()> {
+    let DataFile {
+        name,
+        size,
+        sha256: sha,
+    } = *file;
     let dest = out_dir.join(name);
     if fs::read(&dest).is_ok_and(|bytes| sha256_hex(&bytes) == sha) {
         return Ok(());
@@ -94,7 +109,7 @@ fn prepare(
     }
 
     let url = format!("{RELEASE_URL}/{name}");
-    let bytes = download(&url).map_err(|e| {
+    let bytes = download(&url, size).map_err(|e| {
         format!(
             "{url} をダウンロードできません: {e}\n\
              オフラインでビルドするときは、de440_*.bin を置いたディレクトリを\
@@ -113,7 +128,8 @@ fn write_verified(dest: &Path, bytes: &[u8], sha: &str, source: &str) -> Result<
     Ok(fs::write(dest, bytes)?)
 }
 
-fn download(url: &str) -> Result<Vec<u8>> {
+/// `url`から`size`バイトのファイルをダウンロードする。大きさが違えばエラー。
+fn download(url: &str, size: u64) -> Result<Vec<u8>> {
     // cargo自身と同じく、OSの証明書ストアで検証する。ureqの既定（同梱のMozillaの証明書）だと、
     // 社内プロキシやセキュリティソフトがTLSを中継する環境でUnknownIssuerになる
     let tls = ureq::tls::TlsConfig::builder()
@@ -124,9 +140,25 @@ fn download(url: &str) -> Result<Vec<u8>> {
         .build()
         .new_agent();
     let response = agent.get(url).call()?;
+    // SHA-256は読み終わってからでないと確かめられないので、期待より大きな応答で
+    // ビルドマシンのメモリを使い切らないよう、読む量を先に区切る。
+    // 1バイト余分に読もうとすれば、期待より大きいことがわかる。
+    // read_to_vec は既定で10MBまでしか読めず、moon（約33MB）が読めないので使わない
     let mut bytes = Vec::new();
-    // read_to_vec は既定で10MBまでしか読まないので、上限のないリーダーで読む
-    response.into_body().into_reader().read_to_end(&mut bytes)?;
+    response
+        .into_body()
+        .into_reader()
+        .take(size + 1)
+        .read_to_end(&mut bytes)?;
+    let actual = bytes.len() as u64;
+    if actual != size {
+        let actual = if actual > size {
+            format!("{actual}バイト以上")
+        } else {
+            format!("{actual}バイト")
+        };
+        return Err(format!("大きさが合いません（期待 {size}バイト、実際 {actual}）").into());
+    }
     Ok(bytes)
 }
 
