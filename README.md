@@ -9,7 +9,7 @@
 ## 概要
 
 JPL DE440 天体暦を用いて日本の旧暦（天保暦）を精密に算出する Rust ライブラリです。
-朔・中気を天文学的に計算し、1550〜2650年の範囲で旧暦変換・暦注の算出に対応します。
+朔・中気を天文学的に計算し、1551年1月1日〜2648年12月31日の旧暦変換・暦注の算出に対応します。DE440は1550〜2650年を覆いますが、ある日の旧暦を決めるには前後の冬至が要るため、両端の1年ほどは計算できません。
 
 **機能:** 旧暦変換（閏月対応）・二十四節気・六曜・六十干支・二十七宿
 
@@ -104,7 +104,7 @@ MIT
 
 # rekichu (English)
 
-A Rust library for Japanese lunisolar calendar conversion and traditional calendar annotations, powered by JPL DE440 ephemeris. Covers approximately **1550–2650 CE**.
+A Rust library for Japanese lunisolar calendar conversion and traditional calendar annotations, powered by JPL DE440 ephemeris. Covers **1551-01-01 to 2648-12-31**. DE440 spans 1550–2650, but finding the lunar date of a day needs the winter solstices around it, so about a year at each end is not available.
 
 **Features:** Lunisolar conversion (with leap months) · Solar terms (二十四節気) · Rokuyou (六曜) · Eto (六十干支) · Shuku (二十七宿)
 

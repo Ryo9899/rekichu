@@ -271,15 +271,26 @@ mod tests {
         ));
     }
 
-    /// DE440の範囲の外はOutOfRangeになる
+    /// 変換できるのは1551-01-01〜2648-12-31。READMEに書いている範囲なので、変わったらREADMEも直す。
+    ///
+    /// DE440は1550〜2650年を覆うが、ある日の旧暦を決めるには前年と当年の冬至月が要る。
+    /// 1550年の日付には1549年の冬至が、2649年の日付には2650年の冬至が要り、どちらも範囲外になる。
     #[test]
-    fn years_outside_de440_return_out_of_range() {
-        for year in [1550, 2650] {
-            let d = Date::from_ymd(year, 6, 1).unwrap();
-            assert!(matches!(
-                gregorian_to_lunar(&d),
-                Err(LunarCalError::OutOfRange(_))
-            ));
+    fn supported_range_is_1551_to_2648() {
+        let lunar = |y, m, d| gregorian_to_lunar(&Date::from_ymd(y, m, d).unwrap());
+        let lunar_back = |y, m, d| {
+            let ld = lunar(y, m, d).unwrap();
+            lunar_to_gregorian(&ld).unwrap()
+        };
+        for (y, m, d) in [(1551, 1, 1), (2648, 12, 31)] {
+            assert!(lunar(y, m, d).is_ok(), "{y}-{m}-{d}");
+            assert_eq!(lunar_back(y, m, d), Date::from_ymd(y, m, d).unwrap());
+        }
+        for (y, m, d) in [(1550, 12, 31), (2649, 1, 1), (1550, 6, 1), (2650, 6, 1)] {
+            assert!(
+                matches!(lunar(y, m, d), Err(LunarCalError::OutOfRange(_))),
+                "{y}-{m}-{d}"
+            );
         }
     }
 }
