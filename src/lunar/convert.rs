@@ -1,11 +1,13 @@
 use crate::date;
 
-use super::calc::{LunarMonth, build_lunar_months, jde_to_jdn_jst};
+use super::calc::{LunarMonth, SYNODIC_MONTH, build_lunar_months, find_saku, jde_to_jdn_jst};
 use super::error::LunarCalError;
 
 /// 旧暦日付
 ///
-/// 範囲外の日を作れないように、フィールドは非公開にして[`LunarDate::new`]で作る。
+/// 範囲外の日を作れないように、フィールドは非公開にして[`LunarDate::new`]で検証する。
+/// その月に実際にある日かどうか（29日の月の30日など）は、天体の計算が要るので
+/// [`lunar_to_gregorian`]で確かめる。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LunarDate {
     /// 旧暦年（正月が属するグレゴリオ暦年）
@@ -19,10 +21,18 @@ pub struct LunarDate {
 }
 
 impl LunarDate {
+    /// 旧暦の年月日から[`LunarDate`]を生成する。
+    ///
+    /// - returns: `Ok(LunarDate)`。月が1〜12でなければ`Err(InvalidMonth)`、
+    ///   日が1〜30でなければ`Err(InvalidDay)`。
     pub fn new(year: i32, month: u8, is_leap: bool, day: u8) -> Result<Self, date::DateError> {
+        let month_checked = date::Month::new(month)?;
+        if !(1..=30).contains(&day) {
+            return Err(date::DateError::InvalidDay { year, month, day });
+        }
         Ok(Self {
             year,
-            month: date::Month::new(month)?,
+            month: month_checked,
             is_leap,
             day,
         })
@@ -69,6 +79,7 @@ impl LunarDate {
 /// ```
 pub fn gregorian_to_lunar(date: &date::Date) -> Result<LunarDate, LunarCalError> {
     let gy = date.year();
+    let prev_year = gy.checked_sub(1).ok_or(LunarCalError::YearOutOfRange(gy))?;
     let jd = date.to_julian_date();
     // decimal_day が整数のとき JD は 0h UT → JDN = floor(JD + 0.5) = 暦日番号
     let jdn = (jd + 0.5).floor() as i64;
@@ -77,7 +88,7 @@ pub fn gregorian_to_lunar(date: &date::Date) -> Result<LunarDate, LunarCalError>
     // build_lunar_months(gy-1): 月11(gy-1)〜月10(gy)
     // build_lunar_months(gy)  : 月11(gy)  〜月10(gy+1)
     let mut months_with_year: Vec<(LunarMonth, i32)> = Vec::with_capacity(26);
-    for base_year in [gy - 1, gy] {
+    for base_year in [prev_year, gy] {
         for m in build_lunar_months(base_year)? {
             let lunar_year = if m.month >= 11 {
                 base_year
@@ -130,22 +141,142 @@ pub fn gregorian_to_lunar(date: &date::Date) -> Result<LunarDate, LunarCalError>
 /// assert_eq!(date.day(), 22);
 /// ```
 pub fn lunar_to_gregorian(lunar: &LunarDate) -> Result<date::Date, LunarCalError> {
-    let base_year = if u8::from(lunar.month) >= 11 {
+    let month = u8::from(lunar.month);
+    let base_year = if month >= 11 {
         lunar.year
     } else {
-        lunar.year - 1
+        lunar
+            .year
+            .checked_sub(1)
+            .ok_or(LunarCalError::YearOutOfRange(lunar.year))?
     };
 
     let months = build_lunar_months(base_year)?;
-    let found = months
+    let idx = months
         .iter()
-        .find(|m| m.month == u8::from(lunar.month) && m.is_leap == lunar.is_leap)
+        .position(|m| m.month == month && m.is_leap == lunar.is_leap)
         .ok_or(LunarCalError::NotFound)?;
 
-    let saku_jdn = jde_to_jdn_jst(found.saku_jde);
-    let target_jdn = saku_jdn + (lunar.day - 1) as i64;
+    // 月の日数は次の朔の日まで。最後の月（10月）の次の朔はリストにないので求める
+    let saku_jde = months[idx].saku_jde;
+    let next_saku_jde = match months.get(idx + 1) {
+        Some(next) => next.saku_jde,
+        None => find_saku(saku_jde + SYNODIC_MONTH)?,
+    };
+    let saku_jdn = jde_to_jdn_jst(saku_jde);
+    let days_in_month = jde_to_jdn_jst(next_saku_jde) - saku_jdn;
+    if i64::from(lunar.day) > days_in_month {
+        return Err(LunarCalError::InvalidDay {
+            year: lunar.year,
+            month,
+            is_leap: lunar.is_leap,
+            day: lunar.day,
+        });
+    }
+
+    // dayは`LunarDate::new`で1以上と確かめてある
+    let target_jdn = saku_jdn + i64::from(lunar.day) - 1;
     // JDN → 0h UT の JD（from_jd が +0.5 するので -0.5 で渡す）
     let jd = target_jdn as f64 - 0.5;
 
     date::Date::from_jd(jd).map_err(|_| LunarCalError::NotFound)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::date::{Date, DateError};
+
+    fn ld(year: i32, month: u8, is_leap: bool, day: u8) -> LunarDate {
+        LunarDate::new(year, month, is_leap, day).unwrap()
+    }
+
+    fn jdn(d: &Date) -> i64 {
+        (d.to_julian_date() + 0.5).floor() as i64
+    }
+
+    #[test]
+    fn new_rejects_day_out_of_1_to_30() {
+        for day in [0, 31] {
+            assert!(matches!(
+                LunarDate::new(2026, 1, false, day),
+                Err(DateError::InvalidDay { .. })
+            ));
+        }
+    }
+
+    /// 旧暦2024年12月は29日まで（2024-12-31が朔、2025-01-29が翌月の朔）
+    #[test]
+    fn lunar_to_gregorian_checks_day_of_short_month() {
+        assert!(lunar_to_gregorian(&ld(2024, 12, false, 29)).is_ok());
+        assert!(matches!(
+            lunar_to_gregorian(&ld(2024, 12, false, 30)),
+            Err(LunarCalError::InvalidDay { .. })
+        ));
+    }
+
+    /// 月の最終日は通り、その翌日は拒否する。1年の最後の月（10月）は次の朔をリストの外で求める
+    #[test]
+    fn lunar_to_gregorian_checks_last_day_of_each_month() {
+        for month in 1..=12 {
+            let first = lunar_to_gregorian(&ld(2025, month, false, 1)).unwrap();
+            let next_first = if month == 12 {
+                lunar_to_gregorian(&ld(2026, 1, false, 1))
+            } else {
+                lunar_to_gregorian(&ld(2025, month + 1, false, 1))
+            }
+            .unwrap();
+            let len = u8::try_from(jdn(&next_first) - jdn(&first)).unwrap();
+            // 2025年は閏六月があるので、6月の次の朔は閏6月の朔
+            let len = if month == 6 {
+                let leap = lunar_to_gregorian(&ld(2025, 6, true, 1)).unwrap();
+                u8::try_from(jdn(&leap) - jdn(&first)).unwrap()
+            } else {
+                len
+            };
+            assert!(lunar_to_gregorian(&ld(2025, month, false, len)).is_ok(), "{month}月{len}日");
+            if len < 30 {
+                assert!(
+                    matches!(
+                        lunar_to_gregorian(&ld(2025, month, false, len + 1)),
+                        Err(LunarCalError::InvalidDay { .. })
+                    ),
+                    "{month}月{}日",
+                    len + 1
+                );
+            }
+        }
+    }
+
+    /// 年の端でパニックせず、エラーを返す
+    #[test]
+    fn extreme_years_return_errors() {
+        let min = Date::from_ymd(i32::MIN, 1, 1).unwrap();
+        let max = Date::from_ymd(i32::MAX, 12, 31).unwrap();
+        assert!(matches!(
+            gregorian_to_lunar(&min),
+            Err(LunarCalError::YearOutOfRange(_))
+        ));
+        assert!(gregorian_to_lunar(&max).is_err());
+        assert!(matches!(
+            lunar_to_gregorian(&ld(i32::MIN, 1, false, 1)),
+            Err(LunarCalError::YearOutOfRange(_))
+        ));
+        assert!(matches!(
+            lunar_to_gregorian(&ld(i32::MAX, 11, false, 1)),
+            Err(LunarCalError::YearOutOfRange(_))
+        ));
+    }
+
+    /// DE440の範囲の外はOutOfRangeになる
+    #[test]
+    fn years_outside_de440_return_out_of_range() {
+        for year in [1550, 2650] {
+            let d = Date::from_ymd(year, 6, 1).unwrap();
+            assert!(matches!(
+                gregorian_to_lunar(&d),
+                Err(LunarCalError::OutOfRange(_))
+            ));
+        }
+    }
 }

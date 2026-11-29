@@ -2,7 +2,7 @@ use crate::{angle, calc, date, de440};
 
 use super::error::LunarCalError;
 
-const SYNODIC_MONTH: f64 = 29.530588861; // 朔望月の平均日数
+pub(super) const SYNODIC_MONTH: f64 = 29.530588861; // 朔望月の平均日数
 
 // ── 朔・中気 ─────────────────────────────────────────────────────────────────
 
@@ -113,8 +113,9 @@ pub(super) struct LunarMonth {
 /// - returns: 旧暦11月(year)〜旧暦10月(year+1) の [`LunarMonth`] リスト。DE440 範囲外は `Err(OutOfRange)`。
 pub(super) fn build_lunar_months(year: i32) -> Result<Vec<LunarMonth>, LunarCalError> {
     // 当年・翌年の冬至 JDE を求める
+    let next_year = year.checked_add(1).ok_or(LunarCalError::YearOutOfRange(year))?;
     let toji_this = find_toji(year)?;
-    let toji_next = find_toji(year + 1)?;
+    let toji_next = find_toji(next_year)?;
 
     // 各冬至月の朔を求める
     // 「冬至を含む月を11月とする」原則: 冬至と朔の瞬間を比較し、冬至が朔より前なら
