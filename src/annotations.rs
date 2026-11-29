@@ -30,8 +30,8 @@ pub fn annotate(date: &Date) -> Result<DayAnnotations, LunarCalError> {
 
     let lunar = gregorian_to_lunar(date)?;
     // 閏月でも month フィールドはその月番号そのものなので、そのまま使う
-    let lm: u8 = lunar.month.into();
-    let ld = lunar.day;
+    let lm: u8 = lunar.month().into();
+    let ld = lunar.day();
 
     Ok(DayAnnotations {
         eto: eto::eto(jdn),
