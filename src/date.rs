@@ -36,7 +36,11 @@ impl Date {
         if day == 0 || day > days_in_month(year, m) || in_gap {
             return Err(DateError::InvalidDay { year, month, day });
         }
-        Ok(Self { year, month: m, day })
+        Ok(Self {
+            year,
+            month: m,
+            day,
+        })
     }
 
     /// 年を返す。

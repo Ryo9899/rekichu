@@ -69,12 +69,16 @@ struct Header {
 }
 
 fn read_f64(buf: &[u8], off: usize) -> Result<f64> {
-    let bytes = buf.get(off..off + 8).ok_or("ファイルが途中で切れています")?;
+    let bytes = buf
+        .get(off..off + 8)
+        .ok_or("ファイルが途中で切れています")?;
     Ok(f64::from_le_bytes(bytes.try_into()?))
 }
 
 fn read_i32(buf: &[u8], off: usize) -> Result<usize> {
-    let bytes = buf.get(off..off + 4).ok_or("ファイルが途中で切れています")?;
+    let bytes = buf
+        .get(off..off + 4)
+        .ok_or("ファイルが途中で切れています")?;
     Ok(usize::try_from(i32::from_le_bytes(bytes.try_into()?))?)
 }
 
@@ -121,7 +125,9 @@ fn parse_header(buf: &[u8]) -> Result<Header> {
 /// レコード`i`をdoubleの列として読む。
 fn read_record(buf: &[u8], n_doubles: usize, i: usize) -> Result<Vec<f64>> {
     let base = i * n_doubles * 8;
-    (0..n_doubles).map(|k| read_f64(buf, base + k * 8)).collect()
+    (0..n_doubles)
+        .map(|k| read_f64(buf, base + k * 8))
+        .collect()
 }
 
 /// データレコードの区間が連続し、ヘッダーの範囲と一致することを確かめる。
@@ -143,7 +149,11 @@ fn validate_records(header: &Header, records: &[Vec<f64>]) -> Result<()> {
 
 /// 1天体分をrekichuの形式にしてバイト列で返す。
 fn convert_body(records: &[Vec<f64>], layout: Layout) -> Result<Vec<u8>> {
-    let Layout { offset, n_coeffs, n_sub } = layout;
+    let Layout {
+        offset,
+        n_coeffs,
+        n_sub,
+    } = layout;
     let block = n_coeffs * 3;
     let n_out = u32::try_from(records.len() * n_sub)?;
 

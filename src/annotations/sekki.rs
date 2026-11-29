@@ -35,10 +35,7 @@ mod tests {
     #[test]
     fn test_shunbun_2026() {
         // 2026年春分: 3月20日
-        assert_eq!(
-            sekki(&date(2026, 3, 20)).unwrap(),
-            Some("春分")
-        );
+        assert_eq!(sekki(&date(2026, 3, 20)).unwrap(), Some("春分"));
         assert_eq!(sekki(&date(2026, 3, 19)).unwrap(), None);
     }
 

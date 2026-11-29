@@ -234,7 +234,10 @@ mod tests {
             } else {
                 len
             };
-            assert!(lunar_to_gregorian(&ld(2025, month, false, len)).is_ok(), "{month}月{len}日");
+            assert!(
+                lunar_to_gregorian(&ld(2025, month, false, len)).is_ok(),
+                "{month}月{len}日"
+            );
             if len < 30 {
                 assert!(
                     matches!(

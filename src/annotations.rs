@@ -15,7 +15,7 @@ pub struct DayAnnotations {
     pub eto: &'static str,
     /// 二十七宿（古法）
     pub shuku: &'static str,
-/// 六曜
+    /// 六曜
     pub rokuyou: &'static str,
     /// 二十四節気（節気でない日は None）
     pub sekki: Option<&'static str>,
@@ -36,7 +36,7 @@ pub fn annotate(date: &Date) -> Result<DayAnnotations, LunarCalError> {
     Ok(DayAnnotations {
         eto: eto::eto(jdn),
         shuku: shuku::shuku(lm, ld),
-rokuyou: rokuyou::rokuyou(lm, ld),
+        rokuyou: rokuyou::rokuyou(lm, ld),
         sekki: sekki::sekki(date)?,
     })
 }

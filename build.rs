@@ -21,9 +21,18 @@ const RELEASE_URL: &str = "https://github.com/Ryo9899/rekichu/releases/download/
 
 /// (ファイル名, SHA-256)。`cargo run -p convert-de440`の出力と同じ値
 const FILES: [(&str, &str); 3] = [
-    ("de440_emb.bin", "9672d050c29d5bd48747e5b7ffed0407845c826a7e7ed5ae2c1ffbcf175a4e34"),
-    ("de440_moon.bin", "5d948762b92245c8ac7386173be4aa1d05376c8a080f27d710ca01054d692487"),
-    ("de440_sun.bin", "5bad5e775c94a5a37287b714e7ea95fd97540783f7b644a3f19525704d76fada"),
+    (
+        "de440_emb.bin",
+        "9672d050c29d5bd48747e5b7ffed0407845c826a7e7ed5ae2c1ffbcf175a4e34",
+    ),
+    (
+        "de440_moon.bin",
+        "5d948762b92245c8ac7386173be4aa1d05376c8a080f27d710ca01054d692487",
+    ),
+    (
+        "de440_sun.bin",
+        "5bad5e775c94a5a37287b714e7ea95fd97540783f7b644a3f19525704d76fada",
+    ),
 ];
 
 fn main() -> Result<()> {
@@ -32,8 +41,9 @@ fn main() -> Result<()> {
     println!("cargo::rerun-if-env-changed=DOCS_RS");
 
     let out_dir = PathBuf::from(std::env::var_os("OUT_DIR").ok_or("OUT_DIR がありません")?);
-    let manifest_dir =
-        PathBuf::from(std::env::var_os("CARGO_MANIFEST_DIR").ok_or("CARGO_MANIFEST_DIR がありません")?);
+    let manifest_dir = PathBuf::from(
+        std::env::var_os("CARGO_MANIFEST_DIR").ok_or("CARGO_MANIFEST_DIR がありません")?,
+    );
     let local_dir = manifest_dir.join("data");
     if local_dir.is_dir() {
         println!("cargo::rerun-if-changed={}", local_dir.display());
@@ -109,7 +119,10 @@ fn download(url: &str) -> Result<Vec<u8>> {
     let tls = ureq::tls::TlsConfig::builder()
         .root_certs(ureq::tls::RootCerts::PlatformVerifier)
         .build();
-    let agent = ureq::Agent::config_builder().tls_config(tls).build().new_agent();
+    let agent = ureq::Agent::config_builder()
+        .tls_config(tls)
+        .build()
+        .new_agent();
     let response = agent.get(url).call()?;
     let mut bytes = Vec::new();
     // read_to_vec は既定で10MBまでしか読まないので、上限のないリーダーで読む
@@ -118,5 +131,8 @@ fn download(url: &str) -> Result<Vec<u8>> {
 }
 
 fn sha256_hex(bytes: &[u8]) -> String {
-    Sha256::digest(bytes).iter().map(|b| format!("{b:02x}")).collect()
+    Sha256::digest(bytes)
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect()
 }
