@@ -16,7 +16,6 @@ use std::sync::OnceLock;
 
 use crate::{angle, date};
 
-
 // エラー型
 
 /// DE440 データのカバー範囲外の JDE が指定されたエラー
@@ -30,7 +29,6 @@ pub struct OutOfRangeError {
     /// DE440 データの終了 JDE
     pub t_end: f64,
 }
-
 
 // 定数
 
@@ -52,7 +50,6 @@ const ARCSEC_TO_RAD: f64 = std::f64::consts::PI / (180.0 * 3600.0);
 static EMB_BIN: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/de440_emb.bin"));
 static MOON_BIN: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/de440_moon.bin"));
 static SUN_BIN: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/de440_sun.bin"));
-
 
 // データ構造
 
@@ -76,7 +73,6 @@ struct De440 {
 
 static DE440: OnceLock<De440> = OnceLock::new();
 
-
 // バイナリの解析
 
 /// 変換済みバイナリの形式が正しくないエラー
@@ -98,7 +94,9 @@ enum FormatError {
 /// - returns: 解析した [`BodyData`]。形式が正しくなければ `Err(FormatError)`。
 fn parse_body(bytes: &[u8]) -> Result<BodyData, FormatError> {
     let read_u32 = |at: usize| {
-        let b: [u8; 4] = bytes[at..at + 4].try_into().expect("4バイトのスライスを取っている");
+        let b: [u8; 4] = bytes[at..at + 4]
+            .try_into()
+            .expect("4バイトのスライスを取っている");
         u32::from_le_bytes(b) as usize
     };
     if bytes.len() < 8 {
@@ -122,7 +120,11 @@ fn parse_body(bytes: &[u8]) -> Result<BodyData, FormatError> {
     let records = bytes[8..]
         .chunks_exact(record_bytes)
         .map(|rec| {
-            let mut values = rec.as_chunks::<8>().0.iter().map(|b| f64::from_le_bytes(*b));
+            let mut values = rec
+                .as_chunks::<8>()
+                .0
+                .iter()
+                .map(|b| f64::from_le_bytes(*b));
             let t_start = values.next().expect("レコードは16バイト以上ある");
             let t_end = values.next().expect("レコードは16バイト以上ある");
             Record {
@@ -147,7 +149,6 @@ fn de440() -> &'static De440 {
         sun: parse_body(SUN_BIN).expect(VERIFIED),
     })
 }
-
 
 // チェビシェフ評価
 
@@ -184,7 +185,11 @@ fn find_record(body: &BodyData, jde: f64) -> Result<&Record, OutOfRangeError> {
         .expect("parse_bodyがレコード0件のデータを拒否している");
     let (t_start, t_end) = (first.t_start, last.t_end);
     if jde < t_start || jde >= t_end {
-        return Err(OutOfRangeError { jde, t_start, t_end });
+        return Err(OutOfRangeError {
+            jde,
+            t_start,
+            t_end,
+        });
     }
     let idx = recs.partition_point(|r| r.t_start <= jde).saturating_sub(1);
     Ok(&recs[idx])
@@ -206,7 +211,6 @@ fn position_km(body: &BodyData, jde: f64) -> Result<[f64; 3], OutOfRangeError> {
         chebyshev(&rec.coeffs[2 * nc..], x),
     ])
 }
-
 
 // 座標変換
 
@@ -244,7 +248,6 @@ fn icrf_to_apparent_lon(xyz: [f64; 3], jde: f64, sun_dist_au: Option<f64>) -> f6
 
     angle::wrap_360(lon_final.to_degrees())
 }
-
 
 // 公開 API
 
@@ -284,7 +287,6 @@ pub fn lunar_longitude(jde: f64) -> Result<f64, OutOfRangeError> {
     let moon = position_km(&de440().moon, jde)?;
     Ok(icrf_to_apparent_lon(moon, jde, None))
 }
-
 
 // 章動
 
@@ -349,7 +351,10 @@ mod tests {
 
     #[test]
     fn parse_body_rejects_no_records() {
-        assert_eq!(parse_body(&body_bytes(0, 3)).err(), Some(FormatError::NoRecords));
+        assert_eq!(
+            parse_body(&body_bytes(0, 3)).err(),
+            Some(FormatError::NoRecords)
+        );
     }
 
     #[test]

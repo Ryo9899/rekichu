@@ -1,9 +1,9 @@
 /// ニュートン法が収束しなかったエラー
 #[derive(Debug, Clone, PartialEq, thiserror::Error)]
 #[error("JDE {jde:.6} 付近でニュートン法が収束しませんでした")]
-pub struct NotConverged {
+pub(crate) struct NotConverged {
     /// 最後に評価した JDE
-    pub jde: f64,
+    pub(crate) jde: f64,
 }
 
 /// ニュートン法で f(x) = 0 の解を求める（最大50回反復、|f(x)| < 1e-8 で収束）。
