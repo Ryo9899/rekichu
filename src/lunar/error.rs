@@ -1,4 +1,4 @@
-use crate::de440;
+use crate::{calc, de440};
 
 /// 旧暦計算で発生するエラー
 #[derive(Debug, thiserror::Error)]
@@ -18,6 +18,9 @@ pub enum LunarCalError {
         is_leap: bool,
         day: u8,
     },
+    /// 朔や中気の時刻が求まらなかった
+    #[error(transparent)]
+    NotConverged(#[from] calc::NotConverged),
     /// 対応する旧暦月が見つからない（通常は起こりえない）
     #[error("対応する旧暦月が見つかりません")]
     NotFound,
