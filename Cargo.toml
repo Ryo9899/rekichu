@@ -2,6 +2,8 @@
 name = "rekichu"
 version = "0.1.0"
 edition = "2024"
+# Dockerで実際にビルドしているバージョン。必要なのは`<[T]>::as_chunks`（1.88で安定化）以上
+rust-version = "1.95"
 description = "Japanese lunisolar calendar conversion and traditional calendar annotations (六曜, 二十七宿, 干支, etc.)"
 license = "MIT"
 repository = "https://github.com/Ryo9899/rekichu"
