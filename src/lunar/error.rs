@@ -19,9 +19,19 @@ pub enum LunarCalError {
         day: u8,
     },
     /// 朔や中気の時刻が求まらなかった
-    #[error(transparent)]
-    NotConverged(#[from] calc::NotConverged),
+    #[error("JDE {jde:.6} 付近で朔や中気の時刻が求まりませんでした")]
+    NotConverged {
+        /// 最後に評価した JDE
+        jde: f64,
+    },
     /// 対応する旧暦月が見つからない（通常は起こりえない）
     #[error("対応する旧暦月が見つかりません")]
     NotFound,
+}
+
+/// 内部の`calc::NotConverged`を公開しないよう、値だけを移して変換する
+impl From<calc::NotConverged> for LunarCalError {
+    fn from(e: calc::NotConverged) -> Self {
+        Self::NotConverged { jde: e.jde }
+    }
 }

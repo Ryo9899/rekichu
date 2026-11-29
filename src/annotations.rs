@@ -10,6 +10,7 @@ use crate::lunar::{LunarCalError, gregorian_to_lunar};
 
 /// グレゴリオ暦日の暦注
 #[derive(Debug)]
+#[non_exhaustive]
 pub struct DayAnnotations {
     /// 六十干支（日干支）
     pub eto: &'static str,

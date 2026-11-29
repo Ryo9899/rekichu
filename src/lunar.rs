@@ -2,6 +2,7 @@ mod calc;
 mod convert;
 mod error;
 
+pub use crate::de440::OutOfRangeError;
 pub use convert::{LunarDate, gregorian_to_lunar, lunar_to_gregorian};
 pub use error::LunarCalError;
 

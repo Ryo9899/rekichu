@@ -12,7 +12,8 @@ pub enum DateError {
 /// 日付（新暦）。1582-10-15以降はグレゴリオ暦、それより前はユリウス暦。
 ///
 /// 存在しない日付を作れないように、フィールドは非公開にして[`Date::from_ymd`]で検証する。
-#[derive(Debug, Clone, Copy)]
+/// 比較は年・月・日の順なので、日付の前後と一致する。
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct Date {
     year: i32,
     month: Month,
@@ -58,11 +59,18 @@ impl Date {
         self.day
     }
 
+    /// 曜日を返す。ユリウス通日から求めるので、ユリウス暦の期間でも正しい。
+    pub fn weekday(&self) -> Weekday {
+        // JDN 0（紀元前4713年1月1日）は月曜日なので、+1すると日曜日が0になる
+        let jdn = (self.to_julian_date() + 0.5).floor() as i64;
+        Weekday::ALL[(jdn + 1).rem_euclid(7) as usize]
+    }
+
     /// ユリウス日（0h UT 基準）から暦日（グレゴリオ／ユリウス暦）に変換する。
     ///
     /// - `jd: f64` — ユリウス日（0.0 以上）
     /// - returns: `Ok(Date)`。`jd < 0` なら `Err(InvalidJulianDay)`。
-    pub fn from_jd(mut jd: f64) -> Result<Self, DateError> {
+    pub(crate) fn from_jd(mut jd: f64) -> Result<Self, DateError> {
         if jd < 0.0 {
             return Err(DateError::InvalidJulianDay);
         }
@@ -152,8 +160,10 @@ fn is_leap_year(year: i32) -> bool {
     }
 }
 
-/// その月の日数を返す。
-fn days_in_month(year: i32, month: Month) -> u8 {
+/// その月の最終日を返す。閏年は[`Date`]と同じく、1582年まではユリウス暦で判定する。
+///
+/// 1582年10月は31を返すが、改暦で消えた5〜14日は存在しない（[`Date::from_ymd`]が拒否する）。
+pub fn days_in_month(year: i32, month: Month) -> u8 {
     match u8::from(month) {
         2 if is_leap_year(year) => 29,
         2 => 28,
@@ -169,8 +179,49 @@ pub(crate) enum CalType {
     Julian,
 }
 
+/// 曜日
+#[derive(Copy, Clone, Debug, PartialEq, Eq, Hash)]
+pub enum Weekday {
+    Sunday,
+    Monday,
+    Tuesday,
+    Wednesday,
+    Thursday,
+    Friday,
+    Saturday,
+}
+
+impl Weekday {
+    /// 日曜日から順に並べたもの
+    const ALL: [Weekday; 7] = [
+        Weekday::Sunday,
+        Weekday::Monday,
+        Weekday::Tuesday,
+        Weekday::Wednesday,
+        Weekday::Thursday,
+        Weekday::Friday,
+        Weekday::Saturday,
+    ];
+
+    /// 日曜日を0とした番号（0〜6）を返す。カレンダーの列の位置に使える。
+    pub fn days_from_sunday(self) -> u8 {
+        self as u8
+    }
+
+    /// 1文字の名前（"日"〜"土"）を返す。
+    pub fn name(self) -> &'static str {
+        ["日", "月", "火", "水", "木", "金", "土"][self as usize]
+    }
+}
+
+impl std::fmt::Display for Weekday {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(self.name())
+    }
+}
+
 /// 月
-#[derive(Copy, Clone, Debug, PartialEq, Eq)]
+#[derive(Copy, Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct Month(u8);
 
 impl Month {
@@ -204,7 +255,7 @@ impl TryFrom<u8> for Month {
 
 /// ユリウス通日（天体暦のユリウス日）
 #[derive(Debug)]
-pub struct JulianDateEphemeris(f64);
+pub(crate) struct JulianDateEphemeris(f64);
 
 impl From<Date> for JulianDateEphemeris {
     fn from(value: Date) -> Self {
@@ -219,21 +270,21 @@ impl JulianDateEphemeris {
     ///
     /// - `jde: f64` — すでに JDE 空間にある値
     /// - returns: [`JulianDateEphemeris`]。暦日からの変換には `From<Date>` を使う。
-    pub fn wrap(jde: f64) -> Self {
+    pub(crate) fn wrap(jde: f64) -> Self {
         Self(jde)
     }
 
     /// 内部の JDE 値を返す。
     ///
     /// - returns: JDE（f64）。
-    pub fn value(&self) -> f64 {
+    pub(crate) fn value(&self) -> f64 {
         self.0
     }
 
     /// J2000.0 基準のユリウス世紀数を返す。
     ///
     /// - returns: `(JDE - 2451545.0) / 36525.0`。
-    pub fn julian_cent(&self) -> f64 {
+    pub(crate) fn julian_cent(&self) -> f64 {
         (self.0 - 2451545.0) / 36525.0
     }
 
@@ -432,5 +483,51 @@ mod tests {
     fn test_to_julian_date_does_not_overflow() {
         let d = Date::from_ymd(i32::MIN, 1, 1).unwrap();
         assert!(d.to_julian_date().is_finite());
+    }
+
+    /// 曜日。改暦の前後（1582-10-04は木曜、翌日の10-15は金曜）はユリウス暦の期間も含めて確かめる
+    #[rstest]
+    #[case(2000, 1, 1, Weekday::Saturday)]
+    #[case(2026, 11, 29, Weekday::Sunday)]
+    #[case(2024, 2, 29, Weekday::Thursday)]
+    #[case(1582, 10, 4, Weekday::Thursday)]
+    #[case(1582, 10, 15, Weekday::Friday)]
+    fn test_weekday(
+        #[case] year: i32,
+        #[case] month: u8,
+        #[case] day: u8,
+        #[case] expected: Weekday,
+    ) {
+        assert_eq!(
+            Date::from_ymd(year, month, day).unwrap().weekday(),
+            expected
+        );
+    }
+
+    #[test]
+    fn test_weekday_number_and_name() {
+        assert_eq!(Weekday::Sunday.days_from_sunday(), 0);
+        assert_eq!(Weekday::Saturday.days_from_sunday(), 6);
+        assert_eq!(Weekday::Wednesday.to_string(), "水");
+    }
+
+    #[rstest]
+    #[case(2024, 2, 29)]
+    #[case(2025, 2, 28)]
+    #[case(1500, 2, 29)]
+    #[case(2025, 4, 30)]
+    #[case(2025, 12, 31)]
+    fn test_days_in_month(#[case] year: i32, #[case] month: u8, #[case] expected: u8) {
+        assert_eq!(days_in_month(year, Month::new(month).unwrap()), expected);
+    }
+
+    /// 比較は日付の前後と一致する
+    #[test]
+    fn test_date_ordering() {
+        let d = |y, m, d| Date::from_ymd(y, m, d).unwrap();
+        assert!(d(2025, 12, 31) < d(2026, 1, 1));
+        assert!(d(2026, 1, 31) < d(2026, 2, 1));
+        assert!(d(2026, 2, 1) < d(2026, 2, 2));
+        assert_eq!(d(2026, 2, 1), d(2026, 2, 1));
     }
 }

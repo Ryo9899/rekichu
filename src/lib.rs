@@ -1,6 +1,6 @@
-pub mod angle;
+mod angle;
 pub mod annotations;
-pub mod calc;
+mod calc;
 pub mod date;
-pub mod de440;
+mod de440;
 pub mod lunar;
