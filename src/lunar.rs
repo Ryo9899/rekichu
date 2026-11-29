@@ -211,9 +211,9 @@ mod tests {
         #[case] exp_day: u8,
     ) {
         let result = lunar_to_gregorian(&input).expect("lunar→greg 失敗");
-        assert_eq!(result.year, exp_year, "year mismatch");
-        assert_eq!(u8::from(result.month), exp_month, "month mismatch");
-        assert_eq!(result.day, exp_day, "day mismatch");
+        assert_eq!(result.year(), exp_year, "year mismatch");
+        assert_eq!(u8::from(result.month()), exp_month, "month mismatch");
+        assert_eq!(result.day(), exp_day, "day mismatch");
     }
 
     /// 1900〜2100 年の閏月を全列挙（朔の gregorian 日・旧暦を表示）
@@ -231,7 +231,7 @@ mod tests {
                 let jdn = jde_to_jdn_jst(m.saku_jde);
                 let date_str = jdn_to_ymd(jdn);
                 let g = date::Date::from_jd(jdn as f64 - 0.5).unwrap();
-                let lunar_year = gregorian_to_lunar(&g).map(|ld| ld.year).unwrap_or(-1);
+                let lunar_year = gregorian_to_lunar(&g).map(|ld| ld.year()).unwrap_or(-1);
                 println!(
                     "{:>6}  閏{:>2}月  {:>12}  旧暦{}年閏{}月1日",
                     year, m.month, date_str, lunar_year, m.month
@@ -496,14 +496,14 @@ mod tests {
                         continue;
                     }
                 };
-                if ld.day != 1 || u8::from(ld.month) != m.month || ld.is_leap != m.is_leap {
+                if ld.day() != 1 || u8::from(ld.month()) != m.month || ld.is_leap() != m.is_leap {
                     errors.push(format!(
                         "year {year}: {date_str} R1: expected {}{}月1日, got {}{}月{}日",
                         if m.is_leap { "閏" } else { "" },
                         m.month,
-                        if ld.is_leap { "閏" } else { "" },
-                        u8::from(ld.month),
-                        ld.day,
+                        if ld.is_leap() { "閏" } else { "" },
+                        u8::from(ld.month()),
+                        ld.day(),
                     ));
                     continue;
                 }
@@ -547,12 +547,12 @@ mod tests {
 
             match gregorian_to_lunar(&greg) {
                 Ok(ld) => {
-                    if u8::from(ld.month) != 11 || ld.is_leap {
+                    if u8::from(ld.month()) != 11 || ld.is_leap() {
                         errors.push(format!(
                             "year {year}: 冬至 {date_str} → 旧暦{}{}月{}日 (期待: 11月)",
-                            if ld.is_leap { "閏" } else { "" },
-                            u8::from(ld.month),
-                            ld.day,
+                            if ld.is_leap() { "閏" } else { "" },
+                            u8::from(ld.month()),
+                            ld.day(),
                         ));
                     }
                 }

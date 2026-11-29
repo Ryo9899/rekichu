@@ -2,6 +2,7 @@ use crate::de440;
 
 /// 旧暦計算で発生するエラー
 #[derive(Debug, thiserror::Error)]
+#[non_exhaustive]
 pub enum LunarCalError {
     /// DE440 のカバー範囲外の日付が指定された
     #[error(transparent)]

@@ -62,10 +62,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     // 旧暦変換
     let lunar = gregorian_to_lunar(&date)?;
     println!("旧暦: {}年{}{}月{}日",
-        lunar.year,
-        if lunar.is_leap { "閏" } else { "" },
-        u8::from(lunar.month),
-        lunar.day,
+        lunar.year(),
+        if lunar.is_leap() { "閏" } else { "" },
+        u8::from(lunar.month()),
+        lunar.day(),
     );
 
     // 暦注

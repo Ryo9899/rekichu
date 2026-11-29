@@ -1,4 +1,5 @@
 #[derive(Debug, thiserror::Error)]
+#[non_exhaustive]
 pub enum DateError {
     #[error("Julian day must be non-negative")]
     InvalidJulianDay,
@@ -6,12 +7,14 @@ pub enum DateError {
     InvalidMonth,
 }
 
-/// 日付（新暦）
+/// 日付（新暦）。1582-10-15以降はグレゴリオ暦、それより前はユリウス暦。
+///
+/// 存在しない日付を作れないように、フィールドは非公開にして[`Date::from_ymd`]で検証する。
 #[derive(Debug, Clone, Copy)]
 pub struct Date {
-    pub year: i32,
-    pub month: Month,
-    pub day: u8,
+    year: i32,
+    month: Month,
+    day: u8,
 }
 
 impl Date {
@@ -30,6 +33,21 @@ impl Date {
             month: Month::new(month)?,
             day,
         })
+    }
+
+    /// 年を返す。
+    pub fn year(&self) -> i32 {
+        self.year
+    }
+
+    /// 月を返す。
+    pub fn month(&self) -> Month {
+        self.month
+    }
+
+    /// 日を返す。
+    pub fn day(&self) -> u8 {
+        self.day
     }
 
     /// ユリウス日（0h UT 基準）から暦日（グレゴリオ／ユリウス暦）に変換する。
@@ -343,8 +361,8 @@ mod tests {
     fn test_date_roundtrip(#[case] year: i32, #[case] month: u8, #[case] day: u8) {
         let d = Date::from_ymd(year, month, day).unwrap();
         let new_d = Date::from_jd(d.to_julian_date()).unwrap();
-        assert_eq!(new_d.year, year);
-        assert_eq!(u8::from(new_d.month), month);
-        assert_eq!(new_d.day, day);
+        assert_eq!(new_d.year(), year);
+        assert_eq!(u8::from(new_d.month()), month);
+        assert_eq!(new_d.day(), day);
     }
 }
