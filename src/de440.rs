@@ -1,7 +1,8 @@
 //! JPL DE440 を用いた太陽・月の地心黄道経度計算
 //!
 //! `tools/convert-de440`で生成した`de440_*.bin`をバイナリに埋め込み（build.rsを参照）、
-//! 初回の呼び出しで一度だけ解析して、[`solar_longitude`] / [`lunar_longitude`] を提供する。
+//! 初回の呼び出しで一度だけ形式を確かめ、埋め込んだバイト列からそのつど係数を読んで、
+//! [`solar_longitude`] / [`lunar_longitude`] を提供する。
 //!
 //! # 座標変換の流れ
 //! DE440 は ICRF（赤道 J2000.0）で位置を提供する。
@@ -53,16 +54,42 @@ static SUN_BIN: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/de440_sun.bin"
 
 // データ構造
 
+/// 1レコード（1区間）。係数はバイト列を指したまま持つ
 struct Record {
     t_start: f64,
     t_end: f64,
-    /// チェビシェフ係数を [x_0..nc, y_0..nc, z_0..nc] の順で格納
-    coeffs: Vec<f64>,
+    /// チェビシェフ係数（リトルエンディアンの`f64`）を [x_0..nc, y_0..nc, z_0..nc] の順で格納
+    coeffs: &'static [[u8; 8]],
 }
 
+/// 1天体分のデータ。埋め込んだバイト列をヒープにコピーせず、レコードをそのつど読む
 struct BodyData {
+    n_records: usize,
     n_coeffs: usize,
-    records: Vec<Record>, // t_start 昇順
+    /// ヘッダーを除いたレコード部分を8バイトずつ区切ったもの。レコードはt_startの昇順
+    words: &'static [[u8; 8]],
+}
+
+impl BodyData {
+    /// 1レコードの語数: t_start, t_end, 係数(n_coeffs × 3成分)
+    fn record_words(&self) -> usize {
+        2 + self.n_coeffs * 3
+    }
+
+    fn t_start(&self, i: usize) -> f64 {
+        f64::from_le_bytes(self.words[i * self.record_words()])
+    }
+
+    /// `i`番目のレコードを返す。`i`は`n_records`未満であること。
+    fn record(&self, i: usize) -> Record {
+        let rw = self.record_words();
+        let (times, coeffs) = self.words[i * rw..(i + 1) * rw].split_at(2);
+        Record {
+            t_start: f64::from_le_bytes(times[0]),
+            t_end: f64::from_le_bytes(times[1]),
+            coeffs,
+        }
+    }
 }
 
 struct De440 {
@@ -86,13 +113,13 @@ enum FormatError {
     SizeMismatch { expected: usize, actual: usize },
 }
 
-/// 変換済みバイナリを解析して [`BodyData`] を返す。
+/// 変換済みバイナリの形式を確かめて、それを指す [`BodyData`] を返す。係数はコピーしない。
 ///
 /// 形式: `u32 n_records, u32 n_coeffs`のあとに、`f64 t_start, f64 t_end, f64 coeffs[n_coeffs × 3]`がn_records回並ぶ。
 ///
 /// - `bytes: &[u8]` — バイナリ全体
-/// - returns: 解析した [`BodyData`]。形式が正しくなければ `Err(FormatError)`。
-fn parse_body(bytes: &[u8]) -> Result<BodyData, FormatError> {
+/// - returns: [`BodyData`]。形式が正しくなければ `Err(FormatError)`。
+fn parse_body(bytes: &'static [u8]) -> Result<BodyData, FormatError> {
     let read_u32 = |at: usize| {
         let b: [u8; 4] = bytes[at..at + 4]
             .try_into()
@@ -117,24 +144,13 @@ fn parse_body(bytes: &[u8]) -> Result<BodyData, FormatError> {
         });
     }
 
-    let records = bytes[8..]
-        .chunks_exact(record_bytes)
-        .map(|rec| {
-            let mut values = rec
-                .as_chunks::<8>()
-                .0
-                .iter()
-                .map(|b| f64::from_le_bytes(*b));
-            let t_start = values.next().expect("レコードは16バイト以上ある");
-            let t_end = values.next().expect("レコードは16バイト以上ある");
-            Record {
-                t_start,
-                t_end,
-                coeffs: values.collect(),
-            }
-        })
-        .collect();
-    Ok(BodyData { n_coeffs, records })
+    // 大きさを確かめたので、レコード部分はちょうど8バイトで割り切れる
+    let (words, _) = bytes[8..].as_chunks::<8>();
+    Ok(BodyData {
+        n_records,
+        n_coeffs,
+        words,
+    })
 }
 
 /// 初回の呼び出しで一度だけ解析した DE440 データへの参照を返す。
@@ -154,22 +170,23 @@ fn de440() -> &'static De440 {
 
 /// クレンショー法でチェビシェフ多項式 Σ c[k]·T_k(x) を評価する。
 ///
-/// - `c: &[f64]` — チェビシェフ係数
-/// - `x: f64`    — 評価点（[-1, 1] に正規化済み）
+/// - `c: &[[u8; 8]]` — チェビシェフ係数（リトルエンディアンの`f64`）
+/// - `x: f64`        — 評価点（[-1, 1] に正規化済み）
 /// - returns: 多項式の値。
-fn chebyshev(c: &[f64], x: f64) -> f64 {
+fn chebyshev(c: &[[u8; 8]], x: f64) -> f64 {
     let n = c.len();
     if n == 0 {
         return 0.0;
     }
+    let coeff = |i: usize| f64::from_le_bytes(c[i]);
     let two_x = 2.0 * x;
     let (mut d1, mut d2) = (0.0_f64, 0.0_f64);
     for i in (1..n).rev() {
-        let d0 = c[i] + two_x * d1 - d2;
+        let d0 = coeff(i) + two_x * d1 - d2;
         d2 = d1;
         d1 = d0;
     }
-    c[0] + x * d1 - d2
+    coeff(0) + x * d1 - d2
 }
 
 /// JDE を含むレコードを二分探索で返す。
@@ -177,13 +194,9 @@ fn chebyshev(c: &[f64], x: f64) -> f64 {
 /// - `body: &BodyData` — 探索対象の天体データ
 /// - `jde: f64`        — 評価する JDE
 /// - returns: 対応するレコード。範囲外は `Err(OutOfRangeError)`。
-fn find_record(body: &BodyData, jde: f64) -> Result<&Record, OutOfRangeError> {
-    let recs = &body.records;
-    let (first, last) = recs
-        .first()
-        .zip(recs.last())
-        .expect("parse_bodyがレコード0件のデータを拒否している");
-    let (t_start, t_end) = (first.t_start, last.t_end);
+fn find_record(body: &BodyData, jde: f64) -> Result<Record, OutOfRangeError> {
+    // parse_bodyがレコード0件のデータを拒否しているので、n_records - 1は0以上
+    let (t_start, t_end) = (body.t_start(0), body.record(body.n_records - 1).t_end);
     if jde < t_start || jde >= t_end {
         return Err(OutOfRangeError {
             jde,
@@ -191,8 +204,20 @@ fn find_record(body: &BodyData, jde: f64) -> Result<&Record, OutOfRangeError> {
             t_end,
         });
     }
-    let idx = recs.partition_point(|r| r.t_start <= jde).saturating_sub(1);
-    Ok(&recs[idx])
+    // t_start <= jde となる最後のレコードを探す（スライスのpartition_pointと同じ考え方）。
+    // レコードの大きさはn_coeffsで決まり、実行時にしかわからない。レコードの型付きの
+    // スライスにできず、partition_pointを使えないので自分で書く。
+    // 不変条件: lo未満はt_start <= jde、hi以上はt_start > jde
+    let (mut lo, mut hi) = (0, body.n_records);
+    while lo < hi {
+        let mid = lo + (hi - lo) / 2;
+        if body.t_start(mid) <= jde {
+            lo = mid + 1;
+        } else {
+            hi = mid;
+        }
+    }
+    Ok(body.record(lo.saturating_sub(1)))
 }
 
 /// チェビシェフ補間でXYZ位置ベクトルを返す。係数はJPLのままkm単位。
@@ -322,8 +347,9 @@ fn nutation(jde: &date::JulianDateEphemeris) -> (f64, f64) {
 mod tests {
     use super::*;
 
-    /// n_records件・係数n_coeffs個のバイナリを作る（係数はレコード番号と同じ値）
-    fn body_bytes(n_records: u32, n_coeffs: u32) -> Vec<u8> {
+    /// n_records件・係数n_coeffs個のバイナリを作る（係数はレコード番号と同じ値）。
+    /// 埋め込みデータと同じく`'static`で返す（テストの小さなデータなので、リークさせてよい）
+    fn body_bytes(n_records: u32, n_coeffs: u32) -> &'static [u8] {
         let header = [n_records, n_coeffs].into_iter().flat_map(u32::to_le_bytes);
         let records = (0..n_records).flat_map(|i| {
             let t = 2451545.0 + 32.0 * i as f64;
@@ -332,16 +358,31 @@ mod tests {
                 .chain(std::iter::repeat_n(i as f64, n_coeffs as usize * 3))
                 .flat_map(f64::to_le_bytes)
         });
-        header.chain(records).collect()
+        header.chain(records).collect::<Vec<_>>().leak()
     }
 
     #[test]
     fn parse_body_reads_records() {
-        let body = parse_body(&body_bytes(2, 3)).expect("正しい形式");
+        let body = parse_body(body_bytes(2, 3)).expect("正しい形式");
         assert_eq!(body.n_coeffs, 3);
-        assert_eq!(body.records.len(), 2);
-        assert_eq!(body.records[1].t_start, 2451577.0);
-        assert_eq!(body.records[1].coeffs, vec![1.0; 9]);
+        assert_eq!(body.n_records, 2);
+        let rec = body.record(1);
+        assert_eq!((rec.t_start, rec.t_end), (2451577.0, 2451609.0));
+        let coeffs: Vec<f64> = rec.coeffs.iter().map(|b| f64::from_le_bytes(*b)).collect();
+        assert_eq!(coeffs, vec![1.0; 9]);
+    }
+
+    /// 区間の始まりはその区間、終わりは次の区間に入る。最後の区間の終わりは範囲外
+    #[test]
+    fn find_record_picks_interval_containing_jde() {
+        let body = parse_body(body_bytes(3, 1)).expect("正しい形式");
+        let start_of = |jde| find_record(&body, jde).map(|r| r.t_start);
+        assert_eq!(start_of(2451545.0), Ok(2451545.0));
+        assert_eq!(start_of(2451576.9), Ok(2451545.0));
+        assert_eq!(start_of(2451577.0), Ok(2451577.0));
+        assert_eq!(start_of(2451640.9), Ok(2451609.0));
+        assert!(start_of(2451544.9).is_err());
+        assert!(start_of(2451641.0).is_err());
     }
 
     #[test]
@@ -352,17 +393,16 @@ mod tests {
     #[test]
     fn parse_body_rejects_no_records() {
         assert_eq!(
-            parse_body(&body_bytes(0, 3)).err(),
+            parse_body(body_bytes(0, 3)).err(),
             Some(FormatError::NoRecords)
         );
     }
 
     #[test]
     fn parse_body_rejects_size_mismatch() {
-        let mut bytes = body_bytes(2, 3);
-        bytes.pop();
+        let bytes = body_bytes(2, 3);
         assert!(matches!(
-            parse_body(&bytes),
+            parse_body(&bytes[..bytes.len() - 1]),
             Err(FormatError::SizeMismatch { .. })
         ));
     }
@@ -372,8 +412,8 @@ mod tests {
     fn embedded_data_covers_de440_range() {
         let d = de440();
         for body in [&d.emb, &d.moon, &d.sun] {
-            assert_eq!(body.records.first().map(|r| r.t_start), Some(2287184.5));
-            assert_eq!(body.records.last().map(|r| r.t_end), Some(2688976.5));
+            assert_eq!(body.record(0).t_start, 2287184.5);
+            assert_eq!(body.record(body.n_records - 1).t_end, 2688976.5);
         }
     }
 }
