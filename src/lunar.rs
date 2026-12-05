@@ -117,7 +117,7 @@ mod tests {
         #[case] expected: LunarDate,
     ) {
         let greg = date::Date::from_ymd(year, month, day).unwrap();
-        let result = gregorian_to_lunar(&greg).expect("greg→lunar 失敗");
+        let result = gregorian_to_lunar(&greg).expect("新暦→旧暦の変換に失敗しました");
         assert_eq!(result, expected);
     }
 
@@ -211,10 +211,10 @@ mod tests {
         #[case] exp_month: u8,
         #[case] exp_day: u8,
     ) {
-        let result = lunar_to_gregorian(&input).expect("lunar→greg 失敗");
-        assert_eq!(result.year(), exp_year, "year mismatch");
-        assert_eq!(u8::from(result.month()), exp_month, "month mismatch");
-        assert_eq!(result.day(), exp_day, "day mismatch");
+        let result = lunar_to_gregorian(&input).expect("旧暦→新暦の変換に失敗しました");
+        assert_eq!(result.year(), exp_year, "年が違います");
+        assert_eq!(u8::from(result.month()), exp_month, "月が違います");
+        assert_eq!(result.day(), exp_day, "日が違います");
     }
 
     /// 1900〜2100 年の閏月を全列挙（朔の gregorian 日・旧暦を表示）
@@ -380,7 +380,7 @@ mod tests {
 
             if by_instant != by_day || without_chuuki.len() != 1 {
                 println!(
-                    "{year}: 瞬間={} 暦日={} 中気のない月={:?}",
+                    "{year}: 瞬間={}、暦日={}、中気のない月={:?}",
                     label(by_instant),
                     label(by_day),
                     without_chuuki
@@ -412,28 +412,24 @@ mod tests {
         let mut errors: Vec<String> = Vec::new();
 
         for year in 1583..=2648_i32 {
-            let months = build_lunar_months(year).expect("build_lunar_months failed");
+            let months = build_lunar_months(year).expect("build_lunar_monthsが失敗しました");
             let n = months.len();
 
             if n != 12 && n != 13 {
-                errors.push(format!("year {year}: month count {n}"));
+                errors.push(format!("{year}年: 月の数が{n}です"));
                 continue;
             }
 
             let leap_count = months.iter().filter(|m| m.is_leap).count();
             if leap_count > 1 {
-                errors.push(format!("year {year}: {leap_count} leap months"));
+                errors.push(format!("{year}年: 閏月が{leap_count}個あります"));
             }
             if leap_count == 1 && n != 13 {
-                errors.push(format!(
-                    "year {year}: leap month exists but only {n} months"
-                ));
+                errors.push(format!("{year}年: 閏月があるのに月の数が{n}です"));
             }
             // 暦日で判定すれば、13か月の年には必ず中気のない月がある（11月が2回出てくることはない）
             if n == 13 && leap_count != 1 {
-                errors.push(format!(
-                    "year {year}: 13 months but {leap_count} leap months"
-                ));
+                errors.push(format!("{year}年: 13か月なのに閏月が{leap_count}個です"));
             }
 
             let non_leap: Vec<u8> = months
@@ -443,7 +439,7 @@ mod tests {
                 .collect();
             let base: Vec<u8> = (11u8..=12).chain(1u8..=10).collect();
             if non_leap != base {
-                errors.push(format!("year {year}: non-leap sequence {non_leap:?}"));
+                errors.push(format!("{year}年: 閏月以外の月の並びが{non_leap:?}です"));
             }
 
             if let Some(pos) = months.iter().position(|m| m.is_leap)
@@ -451,7 +447,7 @@ mod tests {
             {
                 let prev = if pos > 0 { months[pos - 1].month } else { 0 };
                 errors.push(format!(
-                    "year {year}: leap {}月 at pos {pos} but prev month is {prev}",
+                    "{year}年: {pos}番目が閏{}月なのに、前の月が{prev}月です",
                     months[pos].month,
                 ));
             }
@@ -461,7 +457,7 @@ mod tests {
                     jde_to_jdn_jst(months[i + 1].saku_jde) - jde_to_jdn_jst(months[i].saku_jde);
                 if days != 29 && days != 30 {
                     errors.push(format!(
-                        "year {year}: {}{}月 has {days} days",
+                        "{year}年: {}{}月が{days}日あります",
                         if months[i].is_leap { "閏" } else { "" },
                         months[i].month,
                     ));
@@ -471,7 +467,7 @@ mod tests {
 
         assert!(
             errors.is_empty(),
-            "{} structure errors:\n{}",
+            "月の構成の誤りが{}件あります:\n{}",
             errors.len(),
             errors.join("\n"),
         );
@@ -486,7 +482,7 @@ mod tests {
         let mut errors: Vec<String> = Vec::new();
 
         for year in 1583..=2648_i32 {
-            let months = build_lunar_months(year).expect("build_lunar_months failed");
+            let months = build_lunar_months(year).expect("build_lunar_monthsが失敗しました");
 
             for m in &months {
                 let jdn = jde_to_jdn_jst(m.saku_jde);
@@ -498,13 +494,15 @@ mod tests {
                     // DE440 境界付近（2648年の月が2649年に跨ぐケース）は期待される動作
                     Err(LunarCalError::OutOfRange(_)) => continue,
                     Err(e) => {
-                        errors.push(format!("year {year}: {date_str} gregorian_to_lunar={e}"));
+                        errors.push(format!(
+                            "{year}年: {date_str}のgregorian_to_lunarが失敗しました: {e}"
+                        ));
                         continue;
                     }
                 };
                 if ld.day() != 1 || u8::from(ld.month()) != m.month || ld.is_leap() != m.is_leap {
                     errors.push(format!(
-                        "year {year}: {date_str} R1: expected {}{}月1日, got {}{}月{}日",
+                        "{year}年: {date_str}の新暦→旧暦が{}{}月1日ではなく{}{}月{}日です",
                         if m.is_leap { "閏" } else { "" },
                         m.month,
                         if ld.is_leap() { "閏" } else { "" },
@@ -519,22 +517,22 @@ mod tests {
                         let back_jdn = jde_to_jdn_jst(back.to_julian_date());
                         if back_jdn != jdn {
                             errors.push(format!(
-                                "year {year}: {date_str} R2 roundtrip mismatch: got {}",
+                                "{year}年: {date_str}の往復変換が一致しません（結果: {}）",
                                 jdn_to_ymd(back_jdn),
                             ));
                         }
                     }
                     Err(LunarCalError::OutOfRange(_)) => continue,
-                    Err(e) => {
-                        errors.push(format!("year {year}: {date_str} R2 lunar_to_gregorian={e}",))
-                    }
+                    Err(e) => errors.push(format!(
+                        "{year}年: {date_str}のlunar_to_gregorianが失敗しました: {e}",
+                    )),
                 }
             }
         }
 
         assert!(
             errors.is_empty(),
-            "{} roundtrip errors:\n{}",
+            "往復変換の誤りが{}件あります:\n{}",
             errors.len(),
             errors.join("\n"),
         );
@@ -546,7 +544,7 @@ mod tests {
         let mut errors: Vec<String> = Vec::new();
 
         for year in 1583..=2648_i32 {
-            let toji_jde = find_toji(year).expect("find_toji failed");
+            let toji_jde = find_toji(year).expect("find_tojiが失敗しました");
             let jdn = jde_to_jdn_jst(toji_jde);
             let date_str = jdn_to_ymd(jdn);
             let greg = date::Date::from_jd(jdn as f64 - 0.5).unwrap();
@@ -555,7 +553,7 @@ mod tests {
                 Ok(ld) => {
                     if u8::from(ld.month()) != 11 || ld.is_leap() {
                         errors.push(format!(
-                            "year {year}: 冬至 {date_str} → 旧暦{}{}月{}日 (期待: 11月)",
+                            "{year}年: 冬至{date_str}が旧暦{}{}月{}日です（期待: 11月）",
                             if ld.is_leap() { "閏" } else { "" },
                             u8::from(ld.month()),
                             ld.day(),
@@ -563,14 +561,14 @@ mod tests {
                     }
                 }
                 Err(e) => errors.push(format!(
-                    "year {year}: 冬至 {date_str} gregorian_to_lunar={e}"
+                    "{year}年: 冬至{date_str}のgregorian_to_lunarが失敗しました: {e}"
                 )),
             }
         }
 
         assert!(
             errors.is_empty(),
-            "{} 冬至エラー:\n{}",
+            "冬至の誤りが{}件あります:\n{}",
             errors.len(),
             errors.join("\n"),
         );
