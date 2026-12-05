@@ -1,3 +1,8 @@
+//! 新暦と旧暦（天保暦）の相互変換。
+//!
+//! 朔の日を1日とし、冬至を含む月を11月、中気のない月を閏月とする。
+//! 朔と中気はJSTの暦日で判定する。
+
 mod calc;
 mod convert;
 mod error;
@@ -25,7 +30,7 @@ mod tests {
 
     // ── 新暦 → 旧暦 ────────────────────────────────────────────────────────
 
-    /// gregorian_to_lunar の期待値テスト（2033年は NAOJ 準拠）
+    /// gregorian_to_lunarの期待値テスト（2033年はNAOJ準拠）
     #[rstest]
     // ── 春節 ──
     #[case(2019, 2, 5, ld(2019, 1, false, 1))]
@@ -44,7 +49,7 @@ mod tests {
     #[case(2023, 9, 29, ld(2023, 8, false, 15))]
     #[case(2024, 9, 17, ld(2024, 8, false, 15))]
     #[case(2025, 10, 6, ld(2025, 8, false, 15))]
-    // ── 閏月 1日（JSTの暦日で判定。★はkeisan.siteで確認済み） ──
+    // ── 閏月1日（JSTの暦日で判定。★はkeisan.siteで確認済み） ──
     #[case(1870, 11, 23, ld(1870, 10, true, 1))] // 閏十月 ★（天保暦の史実とも一致）
     #[case(1984, 11, 23, ld(1984, 10, true, 1))] // 閏十月 ★
     #[case(1993, 4, 22, ld(1993, 3, true, 1))] // 閏三月
@@ -91,7 +96,7 @@ mod tests {
     #[case(2014, 12, 22, ld(2014, 11, false, 1))]
     #[case(2128, 12, 22, ld(2128, 11, false, 1))]
     #[case(2166, 12, 22, ld(2166, 11, false, 1))]
-    // ── 冬至月境界（ALERTパターン: 冬至後1.5日以内に朔があるがJST日不一致 → saku_before が冬至月朔）──
+    // ── 冬至月境界（ALERTパターン: 冬至後1.5日以内に朔があるがJST日不一致 → saku_beforeが冬至月朔）──
     // 冬至は旧暦11月の末日付近に収まる（月頭の朔が冬至より前）
     #[case(1908, 12, 22, ld(1908, 11, false, 29))]
     #[case(1927, 12, 23, ld(1927, 11, false, 30))]
@@ -100,7 +105,7 @@ mod tests {
     #[case(2003, 12, 22, ld(2003, 11, false, 29))]
     #[case(2147, 12, 22, ld(2147, 11, false, 30))]
     #[case(2185, 12, 21, ld(2185, 11, false, 30))]
-    // ── 2033年問題（NAOJ 準拠・閏七月なし・閏十一月あり） ──
+    // ── 2033年問題（NAOJ準拠・閏七月なし・閏十一月あり） ──
     #[case(2033, 7, 26, ld(2033, 7, false, 1))]
     #[case(2033, 8, 25, ld(2033, 8, false, 1))]
     #[case(2033, 9, 23, ld(2033, 9, false, 1))]
@@ -110,7 +115,7 @@ mod tests {
     #[case(2034, 1, 20, ld(2033, 12, false, 1))]
     #[case(2034, 2, 19, ld(2034, 1, false, 1))]
     #[case(2034, 3, 20, ld(2034, 2, false, 1))]
-    fn test_gregorian_to_lunar(
+    fn gregorian_to_lunar_matches_known_dates(
         #[case] year: i32,
         #[case] month: u8,
         #[case] day: u8,
@@ -123,7 +128,7 @@ mod tests {
 
     // ── 旧暦 → 新暦 ────────────────────────────────────────────────────────
 
-    /// lunar_to_gregorian の期待値テスト（2033年は NAOJ 準拠）
+    /// lunar_to_gregorianの期待値テスト（2033年はNAOJ準拠）
     #[rstest]
     // ── 春節 ──
     #[case(ld(2019, 1, false, 1), 2019, 2, 5)]
@@ -142,7 +147,7 @@ mod tests {
     #[case(ld(2023, 8, false, 15), 2023, 9, 29)]
     #[case(ld(2024, 8, false, 15), 2024, 9, 17)]
     #[case(ld(2025, 8, false, 15), 2025, 10, 6)]
-    // ── 閏月 1日（JSTの暦日で判定。★はkeisan.siteで確認済み） ──
+    // ── 閏月1日（JSTの暦日で判定。★はkeisan.siteで確認済み） ──
     #[case(ld(1870, 10, true, 1), 1870, 11, 23)] // 閏十月 ★（天保暦の史実とも一致）
     #[case(ld(1984, 10, true, 1), 1984, 11, 23)] // 閏十月 ★
     #[case(ld(1993, 3, true, 1), 1993, 4, 22)] // 閏三月
@@ -187,7 +192,7 @@ mod tests {
     #[case(ld(2014, 11, false, 1), 2014, 12, 22)]
     #[case(ld(2128, 11, false, 1), 2128, 12, 22)]
     #[case(ld(2166, 11, false, 1), 2166, 12, 22)]
-    // ── 冬至月境界（ALERTパターン: 冬至後1.5日以内に朔があるがJST日不一致 → saku_before が冬至月朔）──
+    // ── 冬至月境界（ALERTパターン: 冬至後1.5日以内に朔があるがJST日不一致 → saku_beforeが冬至月朔）──
     #[case(ld(1908, 11, false, 29), 1908, 12, 22)]
     #[case(ld(1927, 11, false, 30), 1927, 12, 23)]
     #[case(ld(1946, 11, false, 29), 1946, 12, 22)]
@@ -195,7 +200,7 @@ mod tests {
     #[case(ld(2003, 11, false, 29), 2003, 12, 22)]
     #[case(ld(2147, 11, false, 30), 2147, 12, 22)]
     #[case(ld(2185, 11, false, 30), 2185, 12, 21)]
-    // ── 2033年問題（NAOJ 準拠・閏七月なし・閏十一月あり） ──
+    // ── 2033年問題（NAOJ準拠・閏七月なし・閏十一月あり） ──
     #[case(ld(2033, 7, false, 1), 2033, 7, 26)]
     #[case(ld(2033, 8, false, 1), 2033, 8, 25)]
     #[case(ld(2033, 9, false, 1), 2033, 9, 23)]
@@ -205,7 +210,7 @@ mod tests {
     #[case(ld(2033, 12, false, 1), 2034, 1, 20)]
     #[case(ld(2034, 1, false, 1), 2034, 2, 19)]
     #[case(ld(2034, 2, false, 1), 2034, 3, 20)]
-    fn test_lunar_to_gregorian(
+    fn lunar_to_gregorian_matches_known_dates(
         #[case] input: LunarDate,
         #[case] exp_year: i32,
         #[case] exp_month: u8,
@@ -217,7 +222,7 @@ mod tests {
         assert_eq!(result.day(), exp_day, "day mismatch");
     }
 
-    /// 1900〜2100 年の閏月を全列挙（朔の gregorian 日・旧暦を表示）
+    /// 1900〜2100年の閏月を全列挙（朔のgregorian日・旧暦を表示）
     #[test]
     #[ignore]
     fn diag_all_leap_months() {
@@ -241,7 +246,7 @@ mod tests {
         }
     }
 
-    /// 1900〜2200 年：中気と次の朔が同一 JST 日になる全区間を列挙
+    /// 1900〜2200年: 中気と次の朔が同一JST日になる全区間を列挙
     #[test]
     #[ignore]
     fn diag_chuuki_same_jst_as_saku() {
@@ -290,8 +295,7 @@ mod tests {
                             ""
                         };
                         println!(
-                            "{:>6}  {:>4}  {:>14.4}h  {:>22}  {:>22}  {:>8?}  {}",
-                            year, i, gap_h, cjst, sjst, leap_idx, note
+                            "{year:>6}  {i:>4}  {gap_h:>14.4}h  {cjst:>22}  {sjst:>22}  {leap_idx:>8?}  {note}"
                         );
                     }
                 }
@@ -349,7 +353,7 @@ mod tests {
             let saku_next = find_toji_month_saku(find_toji(year + 1).unwrap()).unwrap();
             let mut sakus = vec![saku_this];
             while let Some(&last) = sakus.last() {
-                let next = find_saku(last + 29.530588861).unwrap();
+                let next = find_saku(last + 29.530_588_861).unwrap();
                 if next >= saku_next - 1.0 {
                     break;
                 }
@@ -393,22 +397,22 @@ mod tests {
     }
 
     // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-    // 網羅テスト（1583〜2648 年・DE440 フルカバー範囲）
+    // 網羅テスト（1583〜2648年・DE440フルカバー範囲）
     // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
     //
-    // 下限 1583: グレゴリオ暦採用（1582-10-15）以降。それ以前は Date::from_jd が
-    //   ユリウス暦で返すため、proleptic Gregorian の jdn_to_ymd と10日ずれが生じる。
-    // 上限 2648: build_lunar_months(year) は find_toji(year+1) が必要。
-    //   find_toji(2650) は Dec 22, 2650 ≈ JDE 2689317 > DE440 終端(2688976.5) を超えるため
-    //   year=2649 は使用不可。year=2648 なら find_toji(2649) ≈ JDE 2688943 で安全。
+    // 下限1583: グレゴリオ暦採用（1582-10-15）以降。それ以前はDate::from_jdが
+    //   ユリウス暦で返すため、proleptic Gregorianのjdn_to_ymdと10日ずれが生じる。
+    // 上限2648: build_lunar_months(year) はfind_toji(year+1) が必要。
+    //   find_toji(2650) はDec 22, 2650 ≈ JDE 2689317 > DE440終端(2688976.5) を超えるため
+    //   year=2649は使用不可。year=2648ならfind_toji(2649) ≈ JDE 2688943で安全。
     // 閏月の正否は、上の期待値テスト（keisan.siteで確認した年など）で確かめる。
     // ここでは全期間の構造の整合性だけを検証する。
 
-    /// 各年の月構造プロパティを検証（1583〜2648 年）
+    /// 各年の月構造プロパティを検証（1583〜2648年）
     ///
-    /// P1〜P5 は 1900〜2200 テストと同一基準。
+    /// P1〜P5は1900〜2200テストと同一基準。
     #[test]
-    fn test_lunar_month_structure_1583_to_2648() {
+    fn lunar_month_structure_1583_to_2648() {
         let mut errors: Vec<String> = Vec::new();
 
         for year in 1583..=2648_i32 {
@@ -477,12 +481,12 @@ mod tests {
         );
     }
 
-    /// 朔日の往復一致を検証（1583〜2648 年の全月朔日）
+    /// 朔日の往復一致を検証（1583〜2648年の全月朔日）
     ///
-    /// R1. gregorian_to_lunar(朔日) → day==1 かつ月・閏フラグ一致
+    /// R1. gregorian_to_lunar(朔日) → day==1かつ月・閏フラグ一致
     /// R2. lunar_to_gregorian(R1結果) → 元の日付に戻る
     #[test]
-    fn test_gregorian_lunar_roundtrip_1583_to_2648() {
+    fn gregorian_lunar_roundtrip_1583_to_2648() {
         let mut errors: Vec<String> = Vec::new();
 
         for year in 1583..=2648_i32 {
@@ -495,7 +499,7 @@ mod tests {
 
                 let ld = match gregorian_to_lunar(&greg) {
                     Ok(ld) => ld,
-                    // DE440 境界付近（2648年の月が2649年に跨ぐケース）は期待される動作
+                    // DE440境界付近（2648年の月が2649年に跨ぐケース）は期待される動作
                     Err(LunarCalError::OutOfRange(_)) => continue,
                     Err(e) => {
                         errors.push(format!("year {year}: {date_str} gregorian_to_lunar={e}"));
@@ -540,9 +544,9 @@ mod tests {
         );
     }
 
-    /// 各年の冬至が旧暦11月に含まれることを検証（1583〜2648 年）
+    /// 各年の冬至が旧暦11月に含まれることを検証（1583〜2648年）
     #[test]
-    fn test_toji_in_lunar_month_11_1583_to_2648() {
+    fn toji_in_lunar_month_11_1583_to_2648() {
         let mut errors: Vec<String> = Vec::new();
 
         for year in 1583..=2648_i32 {
@@ -579,14 +583,14 @@ mod tests {
     /// JDN → "YYYY-MM-DD"（グレゴリオ暦）
     fn jdn_to_ymd(jdn: i64) -> String {
         let a = jdn + 32044;
-        let b = (4 * a + 3) / 146097;
-        let c = a - (b * 146097) / 4;
+        let b = (4 * a + 3) / 146_097;
+        let c = a - (b * 146_097) / 4;
         let d = (4 * c + 3) / 1461;
         let e = c - (1461 * d) / 4;
         let m = (5 * e + 2) / 153;
         let day = e - (153 * m + 2) / 5 + 1;
         let month = m + 3 - 12 * (m / 10);
         let year = b * 100 + d - 4800 + m / 10;
-        format!("{:04}-{:02}-{:02}", year, month, day)
+        format!("{year:04}-{month:02}-{day:02}")
     }
 }

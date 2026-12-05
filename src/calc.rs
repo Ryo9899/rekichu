@@ -1,16 +1,18 @@
+//! 数値計算（ニュートン法）。
+
 /// ニュートン法が収束しなかったエラー
 #[derive(Debug, Clone, PartialEq, thiserror::Error)]
 #[error("JDE {jde:.6} 付近でニュートン法が収束しませんでした")]
 pub(crate) struct NotConverged {
-    /// 最後に評価した JDE
+    /// 最後に評価したJDE
     pub(crate) jde: f64,
 }
 
-/// ニュートン法で f(x) = 0 の解を求める（最大50回反復、|f(x)| < 1e-8 で収束）。
+/// ニュートン法でf(x) = 0の解を求める（最大50回反復、|f(x)| < 1e-8で収束）。
 ///
 /// - `jde: f64` — 初期推定値
 /// - `f: F`     — 評価関数（`Fn(f64) -> Result<f64, E>`）
-/// - returns: 収束した解。`f` がエラーを返した場合はそのエラー。
+/// - returns: 収束した解。`f`がエラーを返した場合はそのエラー。
 ///   50回で収束しないか、微分がほぼ0で進めないときは`NotConverged`を`E`に変換して返す。
 pub(crate) fn newton<E, F>(jde: f64, f: F) -> Result<f64, E>
 where

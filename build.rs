@@ -128,7 +128,7 @@ fn write_verified(dest: &Path, bytes: &[u8], sha: &str, source: &str) -> Result<
     Ok(fs::write(dest, bytes)?)
 }
 
-/// `url`から`size`バイトのファイルをダウンロードする。大きさが違えばエラー。
+/// `url`から`size`バイトのファイルをダウンロードする。サイズが違えばエラー。
 fn download(url: &str, size: u64) -> Result<Vec<u8>> {
     // cargo自身と同じく、OSの証明書ストアで検証する。ureqの既定（同梱のMozillaの証明書）だと、
     // 社内プロキシやセキュリティソフトがTLSを中継する環境でUnknownIssuerになる
@@ -143,7 +143,7 @@ fn download(url: &str, size: u64) -> Result<Vec<u8>> {
     // SHA-256は読み終わってからでないと確かめられないので、期待より大きな応答で
     // ビルドマシンのメモリを使い切らないよう、読む量を先に区切る。
     // 1バイト余分に読もうとすれば、期待より大きいことがわかる。
-    // read_to_vec は既定で10MBまでしか読めず、moon（約33MB）が読めないので使わない
+    // read_to_vecは既定で10MBまでしか読めず、moon（約33MB）が読めないので使わない
     let mut bytes = Vec::new();
     response
         .into_body()

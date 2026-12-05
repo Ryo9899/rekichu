@@ -1,3 +1,5 @@
+//! 暦注（六曜・二十七宿・六十干支・二十四節気）を日付から求める。
+
 mod eto;
 mod rokuyou;
 mod sekki;
@@ -21,19 +23,19 @@ pub struct DayAnnotations {
     pub shuku: Shuku,
     /// 六曜
     pub rokuyou: Rokuyou,
-    /// 二十四節気（節気でない日は None）
+    /// 二十四節気（節気でない日はNone）
     pub sekki: Option<Sekki>,
 }
 
 /// グレゴリオ暦日付の暦注を返す。
 ///
 /// - `date: &Date` — グレゴリオ暦日付
-/// - returns: 暦注一式。DE440 範囲外は `Err(OutOfRange)`。
+/// - returns: 暦注一式。DE440範囲外は`Err(OutOfRange)`。
 pub fn annotate(date: &Date) -> Result<DayAnnotations, LunarCalError> {
     let jdn = (date.to_julian_date() + 0.5).floor() as i64;
 
     let lunar = gregorian_to_lunar(date)?;
-    // 閏月でも month フィールドはその月番号そのものなので、そのまま使う
+    // 閏月でもmonthフィールドはその月番号そのものなので、そのまま使う
     let lm: u8 = lunar.month().into();
     let ld = lunar.day();
 
@@ -58,7 +60,7 @@ mod tests {
     // 旧暦 (month + day - 2) % 6 → 先勝/友引/先負/仏滅/大安/赤口
 
     #[test]
-    fn test_rokuyou_sensho() {
+    fn rokuyou_of_month1_day1_is_senshou() {
         // 旧暦1月1日 (1+1-2)%6=0 → 先勝
         // 2023-01-22 = 旧暦2023年1月1日（春節）
         let ann = annotate(&date(2023, 1, 22)).unwrap();
@@ -66,14 +68,14 @@ mod tests {
     }
 
     #[test]
-    fn test_rokuyou_tomobiki() {
+    fn rokuyou_of_month1_day2_is_tomobiki() {
         // 旧暦1月2日 (1+2-2)%6=1 → 友引
         let ann = annotate(&date(2023, 1, 23)).unwrap();
         assert_eq!(ann.rokuyou, Rokuyou::Tomobiki);
     }
 
     #[test]
-    fn test_rokuyou_month_boundary() {
+    fn rokuyou_restarts_at_new_month() {
         // 旧暦2月1日 (2+1-2)%6=1 → 友引
         // 2023-02-20 = 旧暦2023年2月1日
         let ann = annotate(&date(2023, 2, 20)).unwrap();
@@ -84,21 +86,21 @@ mod tests {
     // 朔の固定テーブル: 1月朔→室, 7月朔→張, 8月朔→角
 
     #[test]
-    fn test_shuku_saku_ichigatu() {
+    fn shuku_of_month1_day1_is_shitsu() {
         // 旧暦1月1日 → 室
         let ann = annotate(&date(2023, 1, 22)).unwrap();
         assert_eq!(ann.shuku.name(), "室");
     }
 
     #[test]
-    fn test_shuku_advance() {
+    fn shuku_advances_by_one_each_day() {
         // 旧暦1月2日 → 壁（室の次）
         let ann = annotate(&date(2023, 1, 23)).unwrap();
         assert_eq!(ann.shuku.name(), "壁");
     }
 
     #[test]
-    fn test_shuku_saku_hachigatsu() {
+    fn shuku_of_month8_day1_wraps_to_kaku() {
         // 旧暦8月1日 → 角（インデックス0、折り返しを含むテーブル確認）
         // 2023-09-15 = 旧暦2023年8月1日（2023年は閏二月があるため）
         let ann = annotate(&date(2023, 9, 15)).unwrap();
@@ -106,11 +108,11 @@ mod tests {
     }
 
     // ── 六十干支 ──────────────────────────────────────────────────────────────
-    // JDN ベース: (JDN + 49) % 60
-    // オフセット49は 1969-12-15・2026-04-20 が甲子であることで検証済み
+    // JDNベース: (JDN + 49) % 60
+    // オフセット49は1969-12-15・2026-04-20が甲子であることで検証済み
 
     #[test]
-    fn test_eto_haru_setsu_2023() {
+    fn eto_of_lunar_new_year_2023_is_kanoe_tatsu() {
         // 2023-01-22: JDN 2459967 → (2459967+49)%60 = 16 → 庚辰
         let ann = annotate(&date(2023, 1, 22)).unwrap();
         assert_eq!(ann.eto.name(), "庚辰");

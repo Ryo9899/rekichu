@@ -1,3 +1,5 @@
+//! 六十干支（十干と十二支の組み合わせ）。
+
 /// 十干。要素名は訓読みのかな通りのローマ字（甲=きのえ）
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Jikkan {
@@ -134,7 +136,7 @@ impl std::fmt::Display for Eto {
 // 甲子を0としたオフセット
 const OFFSET: i64 = 49;
 
-/// JDN から日干支（六十干支）を返す。
+/// JDNから日干支（六十干支）を返す。
 ///
 /// - `jdn: i64` — ユリウス通日番号
 /// - returns: `(JDN + 49) mod 60`番目の干支。

@@ -1,3 +1,5 @@
+//! 旧暦の日付の型と、新暦との相互変換。
+
 use crate::date;
 
 use super::calc::{LunarMonth, SYNODIC_MONTH, build_lunar_months, find_saku, jde_to_jdn_jst};
@@ -62,7 +64,7 @@ impl LunarDate {
 /// グレゴリオ暦日付を旧暦日付に変換する。
 ///
 /// - `date: &Date` — グレゴリオ暦日付
-/// - returns: `Ok(LunarDate)`。DE440 範囲外は `Err(OutOfRange)`、月未発見は `Err(NotFound)`。
+/// - returns: `Ok(LunarDate)`。DE440範囲外は`Err(OutOfRange)`、月未発見は`Err(NotFound)`。
 ///
 /// # Examples
 ///
@@ -81,10 +83,10 @@ pub fn gregorian_to_lunar(date: &date::Date) -> Result<LunarDate, LunarCalError>
     let gy = date.year();
     let prev_year = gy.checked_sub(1).ok_or(LunarCalError::YearOutOfRange(gy))?;
     let jd = date.to_julian_date();
-    // decimal_day が整数のとき JD は 0h UT → JDN = floor(JD + 0.5) = 暦日番号
+    // decimal_dayが整数のときJDは0h UT → JDN = floor(JD + 0.5) = 暦日番号
     let jdn = (jd + 0.5).floor() as i64;
 
-    // gy 年を挟む 2 年分の旧暦月リストを JDE 昇順に結合する
+    // gy年を挟む2年分の旧暦月リストをJDE昇順に結合する
     // build_lunar_months(gy-1): 月11(gy-1)〜月10(gy)
     // build_lunar_months(gy)  : 月11(gy)  〜月10(gy+1)
     let mut months_with_year: Vec<(LunarMonth, i32)> = Vec::with_capacity(26);
@@ -126,7 +128,7 @@ pub fn gregorian_to_lunar(date: &date::Date) -> Result<LunarDate, LunarCalError>
 /// 旧暦日付をグレゴリオ暦日付に変換する。
 ///
 /// - `lunar: &LunarDate` — 旧暦日付
-/// - returns: `Ok(Date)`。DE440 範囲外は `Err(OutOfRange)`、月未発見は `Err(NotFound)`。
+/// - returns: `Ok(Date)`。DE440範囲外は`Err(OutOfRange)`、月未発見は`Err(NotFound)`。
 ///
 /// # Examples
 ///
@@ -176,7 +178,7 @@ pub fn lunar_to_gregorian(lunar: &LunarDate) -> Result<date::Date, LunarCalError
 
     // dayは`LunarDate::new`で1以上と確かめてある
     let target_jdn = saku_jdn + i64::from(lunar.day) - 1;
-    // JDN → 0h UT の JD（from_jd が +0.5 するので -0.5 で渡す）
+    // JDN → 0h UTのJD（from_jdが +0.5するので -0.5で渡す）
     let jd = target_jdn as f64 - 0.5;
 
     date::Date::from_jd(jd).map_err(|_| LunarCalError::NotFound)

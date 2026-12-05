@@ -1,3 +1,5 @@
+//! 二十四節気。太陽黄経が15°の倍数を通る日を求める。
+
 use crate::date::Date;
 use crate::lunar::{LunarCalError, jde_to_jdn_jst, solar_terms_in_range};
 
@@ -100,10 +102,10 @@ impl std::fmt::Display for Sekki {
     }
 }
 
-/// `date` の二十四節気を返す。節気でない日は `Ok(None)`。
+/// `date`の二十四節気を返す。節気でない日は`Ok(None)`。
 ///
 /// - `date: &Date` — グレゴリオ暦日付
-/// - returns: その日（JST）に太陽黄経が15°の倍数を通る節気。DE440 範囲外は `Err(OutOfRange)`。
+/// - returns: その日（JST）に太陽黄経が15°の倍数を通る節気。DE440範囲外は`Err(OutOfRange)`。
 pub fn sekki(date: &Date) -> Result<Option<Sekki>, LunarCalError> {
     // `to_julian_date`はJST正午のUTユリウス日。±1.5日の探索幅は、ΔT（数分）より十分広い
     let jd = date.to_julian_date();
@@ -125,28 +127,28 @@ mod tests {
     }
 
     #[test]
-    fn test_shunbun_2026() {
+    fn shunbun_2026_is_march_20() {
         // 2026年春分: 3月20日
         assert_eq!(sekki(&date(2026, 3, 20)).unwrap(), Some(Sekki::Shunbun));
         assert_eq!(sekki(&date(2026, 3, 19)).unwrap(), None);
     }
 
     #[test]
-    fn test_toji_2025() {
-        // 2025年冬至: 2025-12-21 15:03 UTC = 12月22日 00:03 JST。光行差かΔTが抜けると21日になる
+    fn toji_2025_is_december_22_jst() {
+        // 2025年冬至: 2025-12-21 15:03 UTC = 12月22日00:03 JST。光行差かΔTが抜けると21日になる
         assert_eq!(sekki(&date(2025, 12, 21)).unwrap(), None);
         assert_eq!(sekki(&date(2025, 12, 22)).unwrap(), Some(Sekki::Touji));
     }
 
     #[test]
-    fn test_risshun_2026() {
+    fn risshun_2026_is_february_4() {
         // 2026年立春: 2月4日
         assert_eq!(sekki(&date(2026, 2, 4)).unwrap(), Some(Sekki::Risshun));
     }
 
     #[test]
-    fn test_no_sekki() {
-        // 節気でない日は None
+    fn ordinary_day_has_no_sekki() {
+        // 節気でない日はNone
         assert_eq!(sekki(&date(2026, 4, 1)).unwrap(), None);
     }
 }

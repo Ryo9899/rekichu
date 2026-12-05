@@ -1,3 +1,7 @@
+//! 新暦の日付と、ユリウス日・JDEとの変換。
+//!
+//! 1582-10-15以降はグレゴリオ暦、それより前はユリウス暦として扱う。
+
 #[derive(Debug, thiserror::Error)]
 #[non_exhaustive]
 pub enum DateError {
@@ -21,7 +25,7 @@ pub struct Date {
 }
 
 impl Date {
-    // JST正午 = UTC 03:00 = 3/24 日
+    // JST正午 = UTC 03:00 = 3/24日
     const JST_NOON_UT: f64 = 3.0 / 24.0;
 
     /// 年月日から [`Date`] を生成する。
@@ -29,7 +33,7 @@ impl Date {
     /// - `year: i32`  — 年
     /// - `month: u8`  — 月（1〜12）
     /// - `day: u8`    — 日（1〜その月の日数）
-    /// - returns: `Ok(Date)`。月が範囲外なら `Err(InvalidMonth)`、存在しない日なら `Err(InvalidDay)`。
+    /// - returns: `Ok(Date)`。月が範囲外なら`Err(InvalidMonth)`、存在しない日なら`Err(InvalidDay)`。
     ///   改暦で消えた1582-10-05〜14も`Err(InvalidDay)`。
     pub fn from_ymd(year: i32, month: u8, day: u8) -> Result<Self, DateError> {
         let m = Month::new(month)?;
@@ -66,10 +70,10 @@ impl Date {
         Weekday::ALL[(jdn + 1).rem_euclid(7) as usize]
     }
 
-    /// ユリウス日（0h UT 基準）から暦日（グレゴリオ／ユリウス暦）に変換する。
+    /// ユリウス日（0h UT基準）から暦日（グレゴリオ／ユリウス暦）に変換する。
     ///
-    /// - `jd: f64` — ユリウス日（0.0 以上）
-    /// - returns: `Ok(Date)`。`jd < 0` なら `Err(InvalidJulianDay)`。
+    /// - `jd: f64` — ユリウス日（0.0以上）
+    /// - returns: `Ok(Date)`。`jd < 0`なら`Err(InvalidJulianDay)`。
     pub(crate) fn from_jd(mut jd: f64) -> Result<Self, DateError> {
         if jd < 0.0 {
             return Err(DateError::InvalidJulianDay);
@@ -79,10 +83,10 @@ impl Date {
         let z = jd as i64;
         let f = jd - (z as f64);
 
-        let a = if z < 2299161 {
+        let a = if z < 2_299_161 {
             z
         } else {
-            let alpha = (((z as f64) - 1867216.25) / 36524.25).floor() as i64;
+            let alpha = (((z as f64) - 1_867_216.25) / 36524.25).floor() as i64;
             z + 1 + alpha - (((alpha as f64) / 4.0).floor() as i64)
         };
 
@@ -110,7 +114,7 @@ impl Date {
         })
     }
 
-    /// JST 正午（UTC 03:00）基準のユリウス日を返す。
+    /// JST正午（UTC 03:00）基準のユリウス日を返す。
     ///
     /// - returns: ユリウス日（f64）。
     pub(crate) fn to_julian_date(self) -> f64 {
@@ -132,7 +136,7 @@ impl Date {
         (365.25 * (y + 4716.0)).floor() + (30.6001 * (m + 1.0)).floor() + decimal_day + b - 1524.5
     }
 
-    /// 日付の暦種別を返す（1582-10-15 以降はグレゴリオ暦、それより前はユリウス暦）。
+    /// 日付の暦種別を返す（1582-10-15以降はグレゴリオ暦、それより前はユリウス暦）。
     ///
     /// - returns: [`CalType::Gregorian`] または [`CalType::Julian`]。
     fn cal_type(&self) -> CalType {
@@ -228,7 +232,7 @@ impl Month {
     /// 月番号から [`Month`] を生成する。
     ///
     /// - `m: u8` — 月（1〜12）
-    /// - returns: `Ok(Month)`。範囲外なら `Err(InvalidMonth)`。
+    /// - returns: `Ok(Month)`。範囲外なら`Err(InvalidMonth)`。
     pub fn new(m: u8) -> Result<Self, DateError> {
         if (1..=12).contains(&m) {
             Ok(Self(m))
@@ -266,26 +270,26 @@ impl From<Date> for JulianDateEphemeris {
 }
 
 impl JulianDateEphemeris {
-    /// 生の JDE 値を型に包む（ΔT 補正なし）。
+    /// 生のJDE値を型に包む（ΔT補正なし）。
     ///
-    /// - `jde: f64` — すでに JDE 空間にある値
-    /// - returns: [`JulianDateEphemeris`]。暦日からの変換には `From<Date>` を使う。
+    /// - `jde: f64` — すでにJDE空間にある値
+    /// - returns: [`JulianDateEphemeris`]。暦日からの変換には`From<Date>`を使う。
     pub(crate) fn wrap(jde: f64) -> Self {
         Self(jde)
     }
 
-    /// 内部の JDE 値を返す。
+    /// 内部のJDE値を返す。
     ///
     /// - returns: JDE（f64）。
     pub(crate) fn value(&self) -> f64 {
         self.0
     }
 
-    /// J2000.0 基準のユリウス世紀数を返す。
+    /// J2000.0基準のユリウス世紀数を返す。
     ///
     /// - returns: `(JDE - 2451545.0) / 36525.0`。
     pub(crate) fn julian_cent(&self) -> f64 {
-        (self.0 - 2451545.0) / 36525.0
+        (self.0 - 2_451_545.0) / 36525.0
     }
 
     /// ΔT（秒）を返す。月の中央の時点で評価する。
@@ -298,7 +302,7 @@ impl JulianDateEphemeris {
     }
 }
 
-/// `c[0] + c[1]·t + c[2]·t² + …` を評価する。
+/// `c[0] + c[1]·t + c[2]·t² + …`を評価する。
 fn polynomial(t: f64, c: &[f64]) -> f64 {
     c.iter().rev().fold(0.0, |acc, &k| acc * t + k)
 }
@@ -321,10 +325,10 @@ pub(crate) fn delta_t_seconds(y: f64) -> f64 {
                 10583.6,
                 -1014.41,
                 33.78311,
-                -5.952053,
-                -0.1798452,
-                0.022174192,
-                0.0090316521,
+                -5.952_053,
+                -0.179_845_2,
+                0.022_174_192,
+                0.009_031_652_1,
             ],
         ),
         y if y < 1600.0 => polynomial(
@@ -333,28 +337,28 @@ pub(crate) fn delta_t_seconds(y: f64) -> f64 {
                 1574.2,
                 -556.01,
                 71.23472,
-                0.319781,
-                -0.8503463,
-                -0.005050998,
-                0.0083572073,
+                0.319_781,
+                -0.850_346_3,
+                -0.005_050_998,
+                0.008_357_207_3,
             ],
         ),
         y if y < 1700.0 => polynomial(y - 1600.0, &[120.0, -0.9808, -0.01532, 1.0 / 7129.0]),
         y if y < 1800.0 => polynomial(
             y - 1700.0,
-            &[8.83, 0.1603, -0.0059285, 0.00013336, -1.0 / 1_174_000.0],
+            &[8.83, 0.1603, -0.005_928_5, 0.000_133_36, -1.0 / 1_174_000.0],
         ),
         y if y < 1860.0 => polynomial(
             y - 1800.0,
             &[
                 13.72,
-                -0.332447,
-                0.0068612,
-                0.0041116,
-                -0.00037436,
-                0.0000121272,
-                -0.0000001699,
-                0.000000000875,
+                -0.332_447,
+                0.006_861_2,
+                0.004_111_6,
+                -0.000_374_36,
+                0.000_012_127_2,
+                -0.000_000_169_9,
+                0.000_000_000_875,
             ],
         ),
         y if y < 1900.0 => polynomial(
@@ -362,17 +366,17 @@ pub(crate) fn delta_t_seconds(y: f64) -> f64 {
             &[
                 7.62,
                 0.5737,
-                -0.251754,
-                0.01680668,
-                -0.0004473624,
+                -0.251_754,
+                0.016_806_68,
+                -0.000_447_362_4,
                 1.0 / 233_174.0,
             ],
         ),
         y if y < 1920.0 => polynomial(
             y - 1900.0,
-            &[-2.79, 1.494119, -0.0598939, 0.0061966, -0.000197],
+            &[-2.79, 1.494_119, -0.059_893_9, 0.006_196_6, -0.000_197],
         ),
-        y if y < 1941.0 => polynomial(y - 1920.0, &[21.20, 0.84493, -0.076100, 0.0020936]),
+        y if y < 1941.0 => polynomial(y - 1920.0, &[21.20, 0.84493, -0.076_100, 0.002_093_6]),
         y if y < 1961.0 => polynomial(y - 1950.0, &[29.07, 0.407, -1.0 / 233.0, 1.0 / 2547.0]),
         y if y < 1986.0 => polynomial(y - 1975.0, &[45.45, 1.067, -1.0 / 260.0, -1.0 / 718.0]),
         y if y < 2005.0 => polynomial(
@@ -380,13 +384,13 @@ pub(crate) fn delta_t_seconds(y: f64) -> f64 {
             &[
                 63.86,
                 0.3345,
-                -0.060374,
-                0.0017275,
-                0.000651814,
-                0.00002373599,
+                -0.060_374,
+                0.001_727_5,
+                0.000_651_814,
+                0.000_023_735_99,
             ],
         ),
-        y if y < 2050.0 => polynomial(y - 2000.0, &[62.92, 0.32217, 0.005589]),
+        y if y < 2050.0 => polynomial(y - 2000.0, &[62.92, 0.32217, 0.005_589]),
         y if y < 2150.0 => long_term(y) - 0.5628 * (2150.0 - y),
         y => long_term(y),
     }
@@ -395,10 +399,10 @@ pub(crate) fn delta_t_seconds(y: f64) -> f64 {
 /// JDE（TT）をUTのユリウス日に変換する。
 ///
 /// - `jde: f64` — JDE（TT）
-/// - returns: UT のユリウス日。
+/// - returns: UTのユリウス日。
 pub(crate) fn jde_to_jd_ut(jde: f64) -> f64 {
     // ΔTは年単位でゆっくり変わるので、年の換算はTTとUTを区別しなくてよい
-    let y = 2000.0 + (jde - 2451545.0) / 365.25;
+    let y = 2000.0 + (jde - 2_451_545.0) / 365.25;
     jde - delta_t_seconds(y) / 86400.0
 }
 
@@ -409,7 +413,7 @@ mod tests {
 
     /// ΔTの多項式は区間の境目でほぼ連続する（係数の符号の誤りは、境目の飛びとして現れる）
     #[rstest]
-    fn test_delta_t_is_continuous_at_boundaries(
+    fn delta_t_is_continuous_at_boundaries(
         #[values(
             1600.0, 1700.0, 1800.0, 1860.0, 1900.0, 1920.0, 1941.0, 1961.0, 1986.0, 2005.0, 2050.0,
             2150.0
@@ -426,12 +430,12 @@ mod tests {
 
     /// 2026年のΔTは1分強（予測式なので、実測の約69秒より数秒大きい）
     #[test]
-    fn test_delta_t_2026() {
+    fn delta_t_2026_is_between_65_and_80_seconds() {
         let dt = delta_t_seconds(2026.5);
         assert!((65.0..80.0).contains(&dt), "{dt}");
     }
 
-    /// Date → JD → Date の往復変換テスト
+    /// Date → JD → Dateの往復変換テスト
     #[rstest]
     #[case(2000, 1, 1)]
     #[case(1999, 1, 1)]
@@ -440,7 +444,7 @@ mod tests {
     #[case(1900, 1, 1)]
     #[case(1600, 1, 1)]
     #[case(1600, 12, 31)]
-    fn test_date_roundtrip(#[case] year: i32, #[case] month: u8, #[case] day: u8) {
+    fn julian_date_roundtrip_preserves_date(#[case] year: i32, #[case] month: u8, #[case] day: u8) {
         let d = Date::from_ymd(year, month, day).unwrap();
         let new_d = Date::from_jd(d.to_julian_date()).unwrap();
         assert_eq!(new_d.year(), year);
@@ -457,7 +461,7 @@ mod tests {
     #[case(1582, 10, 4)]
     #[case(1582, 10, 15)]
     #[case(i32::MIN, 1, 1)]
-    fn test_from_ymd_accepts_valid_day(#[case] year: i32, #[case] month: u8, #[case] day: u8) {
+    fn from_ymd_accepts_valid_day(#[case] year: i32, #[case] month: u8, #[case] day: u8) {
         assert!(Date::from_ymd(year, month, day).is_ok());
     }
 
@@ -471,7 +475,7 @@ mod tests {
     #[case(2026, 1, 32)]
     #[case(1582, 10, 5)] // 改暦で消えた10日間
     #[case(1582, 10, 14)]
-    fn test_from_ymd_rejects_invalid_day(#[case] year: i32, #[case] month: u8, #[case] day: u8) {
+    fn from_ymd_rejects_invalid_day(#[case] year: i32, #[case] month: u8, #[case] day: u8) {
         assert!(matches!(
             Date::from_ymd(year, month, day),
             Err(DateError::InvalidDay { .. })
@@ -480,7 +484,7 @@ mod tests {
 
     /// `i32::MIN`年の1月でもJDの計算でオーバーフローしない
     #[test]
-    fn test_to_julian_date_does_not_overflow() {
+    fn to_julian_date_does_not_overflow() {
         let d = Date::from_ymd(i32::MIN, 1, 1).unwrap();
         assert!(d.to_julian_date().is_finite());
     }
@@ -492,7 +496,7 @@ mod tests {
     #[case(2024, 2, 29, Weekday::Thursday)]
     #[case(1582, 10, 4, Weekday::Thursday)]
     #[case(1582, 10, 15, Weekday::Friday)]
-    fn test_weekday(
+    fn weekday_matches_calendar(
         #[case] year: i32,
         #[case] month: u8,
         #[case] day: u8,
@@ -505,7 +509,7 @@ mod tests {
     }
 
     #[test]
-    fn test_weekday_number_and_name() {
+    fn weekday_number_and_name() {
         assert_eq!(Weekday::Sunday.days_from_sunday(), 0);
         assert_eq!(Weekday::Saturday.days_from_sunday(), 6);
         assert_eq!(Weekday::Wednesday.to_string(), "水");
@@ -517,13 +521,17 @@ mod tests {
     #[case(1500, 2, 29)]
     #[case(2025, 4, 30)]
     #[case(2025, 12, 31)]
-    fn test_days_in_month(#[case] year: i32, #[case] month: u8, #[case] expected: u8) {
+    fn days_in_month_handles_leap_years(
+        #[case] year: i32,
+        #[case] month: u8,
+        #[case] expected: u8,
+    ) {
         assert_eq!(days_in_month(year, Month::new(month).unwrap()), expected);
     }
 
     /// 比較は日付の前後と一致する
     #[test]
-    fn test_date_ordering() {
+    fn date_ordering_follows_calendar() {
         let d = |y, m, d| Date::from_ymd(y, m, d).unwrap();
         assert!(d(2025, 12, 31) < d(2026, 1, 1));
         assert!(d(2026, 1, 31) < d(2026, 2, 1));

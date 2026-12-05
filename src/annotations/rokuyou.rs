@@ -1,3 +1,5 @@
+//! 六曜。旧暦の月と日から決まる。
+
 /// 六曜。要素名は国語の読みのかな通りのローマ字（先勝=せんしょう）
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Rokuyou {
