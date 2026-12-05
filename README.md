@@ -8,18 +8,24 @@
 
 ## 概要
 
-JPL DE440 天体暦を用いて日本の旧暦（天保暦）を精密に算出する Rust ライブラリです。
+JPL DE440天体暦を用いて日本の旧暦（天保暦）を精密に算出するRustライブラリです。
 朔・中気を天文学的に計算し、1551年1月1日〜2648年12月31日の旧暦変換・暦注の算出に対応します。DE440は1550〜2650年を覆いますが、ある日の旧暦を決めるには前後の冬至が要るため、両端の1年ほどは計算できません。
 
-**機能:** 旧暦変換（閏月対応）・二十四節気・六曜・六十干支・二十七宿
+**機能:** 旧暦変換（新暦→旧暦、旧暦→新暦。閏月対応）・二十四節気・六曜・六十干支・二十七宿
+
+**新暦の日付:** 1582-10-15以降はグレゴリオ暦、それより前はユリウス暦として扱います。対応範囲の始まりの1551-01-01もユリウス暦の日付です。改暦で消えた1582-10-05〜14は、存在しない日付としてエラーになります。
 
 ---
 
 ## インストール
 
+Rust 1.95以上が必要です。
+
 ```toml
 [dependencies]
 rekichu = { git = "https://github.com/Ryo9899/rekichu" }
+# 版を固定するときは、コミットを指定します
+# rekichu = { git = "https://github.com/Ryo9899/rekichu", rev = "<コミットのハッシュ>" }
 ```
 
 ### DE440のデータについて
@@ -53,13 +59,13 @@ cargo run -p convert-de440 --release
 
 ```rust
 use rekichu::date::Date;
-use rekichu::lunar::gregorian_to_lunar;
+use rekichu::lunar::{LunarDate, gregorian_to_lunar, lunar_to_gregorian};
 use rekichu::annotations::annotate;
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let date = Date::from_ymd(2026, 5, 1)?;
 
-    // 旧暦変換
+    // 新暦→旧暦
     let lunar = gregorian_to_lunar(&date)?;
     println!("旧暦: {}年{}{}月{}日",
         lunar.year(),
@@ -68,13 +74,18 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         lunar.day(),
     );
 
+    // 旧暦→新暦（年、月、閏月か、日）
+    let leap = LunarDate::new(2025, 6, true, 1)?;
+    let back = lunar_to_gregorian(&leap)?;
+    println!("新暦: {}-{}-{}", back.year(), u8::from(back.month()), back.day());
+
     // 暦注
     let ann = annotate(&date)?;
     println!("干支: {}", ann.eto);
     println!("六曜: {}", ann.rokuyou);
     println!("宿:   {}", ann.shuku);
     if let Some(sekki) = ann.sekki {
-        println!("節気: {}", sekki);
+        println!("節気: {sekki}");
     }
 
     Ok(())
@@ -106,13 +117,19 @@ MIT
 
 A Rust library for Japanese lunisolar calendar conversion and traditional calendar annotations, powered by JPL DE440 ephemeris. Covers **1551-01-01 to 2648-12-31**. DE440 spans 1550–2650, but finding the lunar date of a day needs the winter solstices around it, so about a year at each end is not available.
 
-**Features:** Lunisolar conversion (with leap months) · Solar terms (二十四節気) · Rokuyou (六曜) · Eto (六十干支) · Shuku (二十七宿)
+**Features:** Lunisolar conversion in both directions (with leap months) · Solar terms (二十四節気) · Rokuyou (六曜) · Eto (六十干支) · Shuku (二十七宿)
+
+**Gregorian dates:** dates from 1582-10-15 on are Gregorian, and earlier dates are Julian. The start of the range, 1551-01-01, is a Julian date. The days dropped by the calendar reform (1582-10-05 to 14) are rejected as nonexistent.
 
 ## Installation
+
+Requires Rust 1.95 or later.
 
 ```toml
 [dependencies]
 rekichu = { git = "https://github.com/Ryo9899/rekichu" }
+# To pin a version, specify a commit
+# rekichu = { git = "https://github.com/Ryo9899/rekichu", rev = "<commit hash>" }
 ```
 
 On the first build, `build.rs` downloads the converted DE440 data (~46 MB) from the [`data-de440-v1` release](https://github.com/Ryo9899/rekichu/releases/tag/data-de440-v1), checks its SHA-256 and embeds it in the binary. Nothing is read at run time, so the resulting executable works anywhere (and is about 46 MB larger).
@@ -135,11 +152,13 @@ Following the Tenpō calendar's rule, months and principal solar terms (中気) 
 
 ```rust
 use rekichu::date::Date;
-use rekichu::lunar::gregorian_to_lunar;
+use rekichu::lunar::{LunarDate, gregorian_to_lunar, lunar_to_gregorian};
 use rekichu::annotations::annotate;
 
 let date = Date::from_ymd(2026, 5, 1)?;
 let lunar = gregorian_to_lunar(&date)?;
+// Lunar to Gregorian (year, month, is_leap, day): leap 6th month 1st day of 2025
+let back = lunar_to_gregorian(&LunarDate::new(2025, 6, true, 1)?)?;
 let ann = annotate(&date)?;
 // ann.eto / ann.rokuyou / ann.shuku / ann.sekki
 ```
