@@ -409,7 +409,7 @@ mod tests {
 
     /// ΔTの多項式は区間の境目でほぼ連続する（係数の符号の誤りは、境目の飛びとして現れる）
     #[rstest]
-    fn test_delta_t_is_continuous_at_boundaries(
+    fn delta_t_is_continuous_at_boundaries(
         #[values(
             1600.0, 1700.0, 1800.0, 1860.0, 1900.0, 1920.0, 1941.0, 1961.0, 1986.0, 2005.0, 2050.0,
             2150.0
@@ -426,7 +426,7 @@ mod tests {
 
     /// 2026年のΔTは1分強（予測式なので、実測の約69秒より数秒大きい）
     #[test]
-    fn test_delta_t_2026() {
+    fn delta_t_2026_is_between_65_and_80_seconds() {
         let dt = delta_t_seconds(2026.5);
         assert!((65.0..80.0).contains(&dt), "{dt}");
     }
@@ -440,7 +440,7 @@ mod tests {
     #[case(1900, 1, 1)]
     #[case(1600, 1, 1)]
     #[case(1600, 12, 31)]
-    fn test_date_roundtrip(#[case] year: i32, #[case] month: u8, #[case] day: u8) {
+    fn julian_date_roundtrip_preserves_date(#[case] year: i32, #[case] month: u8, #[case] day: u8) {
         let d = Date::from_ymd(year, month, day).unwrap();
         let new_d = Date::from_jd(d.to_julian_date()).unwrap();
         assert_eq!(new_d.year(), year);
@@ -457,7 +457,7 @@ mod tests {
     #[case(1582, 10, 4)]
     #[case(1582, 10, 15)]
     #[case(i32::MIN, 1, 1)]
-    fn test_from_ymd_accepts_valid_day(#[case] year: i32, #[case] month: u8, #[case] day: u8) {
+    fn from_ymd_accepts_valid_day(#[case] year: i32, #[case] month: u8, #[case] day: u8) {
         assert!(Date::from_ymd(year, month, day).is_ok());
     }
 
@@ -471,7 +471,7 @@ mod tests {
     #[case(2026, 1, 32)]
     #[case(1582, 10, 5)] // 改暦で消えた10日間
     #[case(1582, 10, 14)]
-    fn test_from_ymd_rejects_invalid_day(#[case] year: i32, #[case] month: u8, #[case] day: u8) {
+    fn from_ymd_rejects_invalid_day(#[case] year: i32, #[case] month: u8, #[case] day: u8) {
         assert!(matches!(
             Date::from_ymd(year, month, day),
             Err(DateError::InvalidDay { .. })
@@ -480,7 +480,7 @@ mod tests {
 
     /// `i32::MIN`年の1月でもJDの計算でオーバーフローしない
     #[test]
-    fn test_to_julian_date_does_not_overflow() {
+    fn to_julian_date_does_not_overflow() {
         let d = Date::from_ymd(i32::MIN, 1, 1).unwrap();
         assert!(d.to_julian_date().is_finite());
     }
@@ -492,7 +492,7 @@ mod tests {
     #[case(2024, 2, 29, Weekday::Thursday)]
     #[case(1582, 10, 4, Weekday::Thursday)]
     #[case(1582, 10, 15, Weekday::Friday)]
-    fn test_weekday(
+    fn weekday_matches_calendar(
         #[case] year: i32,
         #[case] month: u8,
         #[case] day: u8,
@@ -505,7 +505,7 @@ mod tests {
     }
 
     #[test]
-    fn test_weekday_number_and_name() {
+    fn weekday_number_and_name() {
         assert_eq!(Weekday::Sunday.days_from_sunday(), 0);
         assert_eq!(Weekday::Saturday.days_from_sunday(), 6);
         assert_eq!(Weekday::Wednesday.to_string(), "水");
@@ -517,13 +517,17 @@ mod tests {
     #[case(1500, 2, 29)]
     #[case(2025, 4, 30)]
     #[case(2025, 12, 31)]
-    fn test_days_in_month(#[case] year: i32, #[case] month: u8, #[case] expected: u8) {
+    fn days_in_month_handles_leap_years(
+        #[case] year: i32,
+        #[case] month: u8,
+        #[case] expected: u8,
+    ) {
         assert_eq!(days_in_month(year, Month::new(month).unwrap()), expected);
     }
 
     /// 比較は日付の前後と一致する
     #[test]
-    fn test_date_ordering() {
+    fn date_ordering_follows_calendar() {
         let d = |y, m, d| Date::from_ymd(y, m, d).unwrap();
         assert!(d(2025, 12, 31) < d(2026, 1, 1));
         assert!(d(2026, 1, 31) < d(2026, 2, 1));

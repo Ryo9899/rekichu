@@ -125,27 +125,27 @@ mod tests {
     }
 
     #[test]
-    fn test_shunbun_2026() {
+    fn shunbun_2026_is_march_20() {
         // 2026年春分: 3月20日
         assert_eq!(sekki(&date(2026, 3, 20)).unwrap(), Some(Sekki::Shunbun));
         assert_eq!(sekki(&date(2026, 3, 19)).unwrap(), None);
     }
 
     #[test]
-    fn test_toji_2025() {
+    fn toji_2025_is_december_22_jst() {
         // 2025年冬至: 2025-12-21 15:03 UTC = 12月22日 00:03 JST。光行差かΔTが抜けると21日になる
         assert_eq!(sekki(&date(2025, 12, 21)).unwrap(), None);
         assert_eq!(sekki(&date(2025, 12, 22)).unwrap(), Some(Sekki::Touji));
     }
 
     #[test]
-    fn test_risshun_2026() {
+    fn risshun_2026_is_february_4() {
         // 2026年立春: 2月4日
         assert_eq!(sekki(&date(2026, 2, 4)).unwrap(), Some(Sekki::Risshun));
     }
 
     #[test]
-    fn test_no_sekki() {
+    fn ordinary_day_has_no_sekki() {
         // 節気でない日は None
         assert_eq!(sekki(&date(2026, 4, 1)).unwrap(), None);
     }

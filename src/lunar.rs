@@ -110,7 +110,7 @@ mod tests {
     #[case(2034, 1, 20, ld(2033, 12, false, 1))]
     #[case(2034, 2, 19, ld(2034, 1, false, 1))]
     #[case(2034, 3, 20, ld(2034, 2, false, 1))]
-    fn test_gregorian_to_lunar(
+    fn gregorian_to_lunar_matches_known_dates(
         #[case] year: i32,
         #[case] month: u8,
         #[case] day: u8,
@@ -205,7 +205,7 @@ mod tests {
     #[case(ld(2033, 12, false, 1), 2034, 1, 20)]
     #[case(ld(2034, 1, false, 1), 2034, 2, 19)]
     #[case(ld(2034, 2, false, 1), 2034, 3, 20)]
-    fn test_lunar_to_gregorian(
+    fn lunar_to_gregorian_matches_known_dates(
         #[case] input: LunarDate,
         #[case] exp_year: i32,
         #[case] exp_month: u8,
@@ -407,7 +407,7 @@ mod tests {
     ///
     /// P1〜P5 は 1900〜2200 テストと同一基準。
     #[test]
-    fn test_lunar_month_structure_1583_to_2648() {
+    fn lunar_month_structure_1583_to_2648() {
         let mut errors: Vec<String> = Vec::new();
 
         for year in 1583..=2648_i32 {
@@ -481,7 +481,7 @@ mod tests {
     /// R1. gregorian_to_lunar(朔日) → day==1 かつ月・閏フラグ一致
     /// R2. lunar_to_gregorian(R1結果) → 元の日付に戻る
     #[test]
-    fn test_gregorian_lunar_roundtrip_1583_to_2648() {
+    fn gregorian_lunar_roundtrip_1583_to_2648() {
         let mut errors: Vec<String> = Vec::new();
 
         for year in 1583..=2648_i32 {
@@ -541,7 +541,7 @@ mod tests {
 
     /// 各年の冬至が旧暦11月に含まれることを検証（1583〜2648 年）
     #[test]
-    fn test_toji_in_lunar_month_11_1583_to_2648() {
+    fn toji_in_lunar_month_11_1583_to_2648() {
         let mut errors: Vec<String> = Vec::new();
 
         for year in 1583..=2648_i32 {
