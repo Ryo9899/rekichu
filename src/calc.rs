@@ -1,3 +1,5 @@
+//! 数値計算（ニュートン法）。
+
 /// ニュートン法が収束しなかったエラー
 #[derive(Debug, Clone, PartialEq, thiserror::Error)]
 #[error("JDE {jde:.6} 付近でニュートン法が収束しませんでした")]

@@ -1,3 +1,7 @@
+//! 新暦の日付と、ユリウス日・JDEとの変換。
+//!
+//! 1582-10-15以降はグレゴリオ暦、それより前はユリウス暦として扱う。
+
 #[derive(Debug, thiserror::Error)]
 #[non_exhaustive]
 pub enum DateError {

@@ -1,3 +1,5 @@
+//! 暦注（六曜・二十七宿・六十干支・二十四節気）を日付から求める。
+
 mod eto;
 mod rokuyou;
 mod sekki;

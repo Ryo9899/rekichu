@@ -1,3 +1,5 @@
+//! 六十干支（十干と十二支の組み合わせ）。
+
 /// 十干。要素名は訓読みのかな通りのローマ字（甲=きのえ）
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Jikkan {

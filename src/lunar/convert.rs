@@ -1,3 +1,5 @@
+//! 旧暦の日付の型と、新暦との相互変換。
+
 use crate::date;
 
 use super::calc::{LunarMonth, SYNODIC_MONTH, build_lunar_months, find_saku, jde_to_jdn_jst};

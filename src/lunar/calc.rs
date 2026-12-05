@@ -1,3 +1,5 @@
+//! 朔・中気・冬至の時刻を求め、冬至から次の冬至までの旧暦月を組み立てる。
+
 use crate::{angle, calc, date, de440};
 
 use super::error::LunarCalError;

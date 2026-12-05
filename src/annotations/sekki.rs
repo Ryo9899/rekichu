@@ -1,3 +1,5 @@
+//! 二十四節気。太陽黄経が15°の倍数を通る日を求める。
+
 use crate::date::Date;
 use crate::lunar::{LunarCalError, jde_to_jdn_jst, solar_terms_in_range};
 
