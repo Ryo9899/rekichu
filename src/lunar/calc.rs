@@ -2,7 +2,7 @@ use crate::{angle, calc, date, de440};
 
 use super::error::LunarCalError;
 
-pub(super) const SYNODIC_MONTH: f64 = 29.530588861; // 朔望月の平均日数
+pub(super) const SYNODIC_MONTH: f64 = 29.530_588_861; // 朔望月の平均日数
 
 // ── 朔・中気 ─────────────────────────────────────────────────────────────────
 
@@ -35,7 +35,7 @@ fn find_chuuki(target_lon: f64, jde_approx: f64) -> Result<f64, LunarCalError> {
 /// - `n: usize`       — 収集する朔の個数
 /// - returns: 長さ `n` の JDE 列（昇順）。DE440 範囲外は `Err(OutOfRange)`。
 fn collect_sakus(jde_start: f64, n: usize) -> Result<Vec<f64>, LunarCalError> {
-    const REF_JDE: f64 = 2451550.26; // 基準点（2000-01-06 18:14 UT の新月）
+    const REF_JDE: f64 = 2_451_550.26; // 基準点（2000-01-06 18:14 UT の新月）
 
     // jde_start 直前の朔を推定
     let k = ((jde_start - REF_JDE) / SYNODIC_MONTH).floor();

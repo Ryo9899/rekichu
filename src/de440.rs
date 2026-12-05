@@ -264,7 +264,7 @@ fn icrf_to_apparent_lon(xyz: [f64; 3], jde: f64, sun_dist_au: Option<f64>) -> f6
 
     // 2. IAU1976 一般歳差 pA [rad]
     //    pA ≈ (5029.0966 + 1.8155·T)·T  [arcsec]  (Lieske et al. 1977)
-    let t = (jde - 2451545.0) / 36525.0;
+    let t = (jde - 2_451_545.0) / 36525.0;
     let p_rad = (5029.0966 + 1.8155 * t) * t * ARCSEC_TO_RAD;
     let lon_date = lon_j2000 + p_rad;
 
@@ -331,7 +331,7 @@ fn nutation(jde: &date::JulianDateEphemeris) -> (f64, f64) {
     let t = jde.julian_cent();
 
     let omega =
-        angle::wrap_360(125.044_52 - 1934.136261 * t + t * t * (0.002_070_8 + t / 450_000.0));
+        angle::wrap_360(125.044_52 - 1_934.136_261 * t + t * t * (0.002_070_8 + t / 450_000.0));
     let l_sun = angle::wrap_360(280.466_5 + 36000.7698 * t);
     let l_moon = angle::wrap_360(218.316_5 + 481_267.881_3 * t);
 
@@ -360,7 +360,7 @@ mod tests {
     fn body_bytes(n_records: u32, n_coeffs: u32) -> &'static [u8] {
         let header = [n_records, n_coeffs].into_iter().flat_map(u32::to_le_bytes);
         let records = (0..n_records).flat_map(|i| {
-            let t = 2451545.0 + 32.0 * i as f64;
+            let t = 2_451_545.0 + 32.0 * i as f64;
             [t, t + 32.0]
                 .into_iter()
                 .chain(std::iter::repeat_n(i as f64, n_coeffs as usize * 3))
@@ -375,7 +375,7 @@ mod tests {
         assert_eq!(body.n_coeffs, 3);
         assert_eq!(body.n_records, 2);
         let rec = body.record(1);
-        assert_eq!((rec.t_start, rec.t_end), (2451577.0, 2451609.0));
+        assert_eq!((rec.t_start, rec.t_end), (2_451_577.0, 2_451_609.0));
         let coeffs: Vec<f64> = rec.coeffs.iter().map(|b| f64::from_le_bytes(*b)).collect();
         assert_eq!(coeffs, vec![1.0; 9]);
     }
@@ -385,12 +385,12 @@ mod tests {
     fn find_record_picks_interval_containing_jde() {
         let body = parse_body(body_bytes(3, 1)).expect("正しい形式");
         let start_of = |jde| find_record(&body, jde).map(|r| r.t_start);
-        assert_eq!(start_of(2451545.0), Ok(2451545.0));
-        assert_eq!(start_of(2451576.9), Ok(2451545.0));
-        assert_eq!(start_of(2451577.0), Ok(2451577.0));
-        assert_eq!(start_of(2451640.9), Ok(2451609.0));
-        assert!(start_of(2451544.9).is_err());
-        assert!(start_of(2451641.0).is_err());
+        assert_eq!(start_of(2_451_545.0), Ok(2_451_545.0));
+        assert_eq!(start_of(2_451_576.9), Ok(2_451_545.0));
+        assert_eq!(start_of(2_451_577.0), Ok(2_451_577.0));
+        assert_eq!(start_of(2_451_640.9), Ok(2_451_609.0));
+        assert!(start_of(2_451_544.9).is_err());
+        assert!(start_of(2_451_641.0).is_err());
     }
 
     #[test]
@@ -420,8 +420,8 @@ mod tests {
     fn embedded_data_covers_de440_range() {
         let d = de440();
         for body in [&d.emb, &d.moon, &d.sun] {
-            assert_eq!(body.t_start, 2287184.5);
-            assert_eq!(body.t_end, 2688976.5);
+            assert_eq!(body.t_start, 2_287_184.5);
+            assert_eq!(body.t_end, 2_688_976.5);
         }
     }
 
@@ -449,8 +449,8 @@ mod tests {
         // 1番目のレコードの区間を[2451577, 2451609)から[2451590, 2451609)に変える
         let mut bytes = body_bytes(3, 1).to_vec();
         let at = 8 + 8 * (2 + 3);
-        bytes[at..at + 8].copy_from_slice(&2451590.0_f64.to_le_bytes());
+        bytes[at..at + 8].copy_from_slice(&2_451_590.0_f64.to_le_bytes());
         let body = parse_body(bytes.leak()).expect("形式は正しい");
-        let _ = find_record(&body, 2451580.0);
+        let _ = find_record(&body, 2_451_580.0);
     }
 }

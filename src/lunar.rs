@@ -348,7 +348,7 @@ mod tests {
             let saku_next = find_toji_month_saku(find_toji(year + 1).unwrap()).unwrap();
             let mut sakus = vec![saku_this];
             while let Some(&last) = sakus.last() {
-                let next = find_saku(last + 29.530588861).unwrap();
+                let next = find_saku(last + 29.530_588_861).unwrap();
                 if next >= saku_next - 1.0 {
                     break;
                 }
@@ -578,8 +578,8 @@ mod tests {
     /// JDN → "YYYY-MM-DD"（グレゴリオ暦）
     fn jdn_to_ymd(jdn: i64) -> String {
         let a = jdn + 32044;
-        let b = (4 * a + 3) / 146097;
-        let c = a - (b * 146097) / 4;
+        let b = (4 * a + 3) / 146_097;
+        let c = a - (b * 146_097) / 4;
         let d = (4 * c + 3) / 1461;
         let e = c - (1461 * d) / 4;
         let m = (5 * e + 2) / 153;
