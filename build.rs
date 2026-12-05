@@ -51,9 +51,9 @@ fn main() -> Result<()> {
     println!("cargo::rerun-if-env-changed=REKICHU_DATA_DIR");
     println!("cargo::rerun-if-env-changed=DOCS_RS");
 
-    let out_dir = PathBuf::from(std::env::var_os("OUT_DIR").ok_or("OUT_DIR がありません")?);
+    let out_dir = PathBuf::from(std::env::var_os("OUT_DIR").ok_or("OUT_DIRがありません")?);
     let manifest_dir = PathBuf::from(
-        std::env::var_os("CARGO_MANIFEST_DIR").ok_or("CARGO_MANIFEST_DIR がありません")?,
+        std::env::var_os("CARGO_MANIFEST_DIR").ok_or("CARGO_MANIFEST_DIRがありません")?,
     );
     let local_dir = manifest_dir.join("data");
     if local_dir.is_dir() {
@@ -93,7 +93,7 @@ fn prepare(
     if let Some(dir) = user_dir {
         let path = dir.join(name);
         let bytes = fs::read(&path)
-            .map_err(|e| format!("REKICHU_DATA_DIR の {} を読めません: {e}", path.display()))?;
+            .map_err(|e| format!("REKICHU_DATA_DIRの{}を読めません: {e}", path.display()))?;
         return write_verified(&dest, &bytes, sha, &path.display().to_string());
     }
 
@@ -103,7 +103,7 @@ fn prepare(
             return Ok(fs::write(&dest, bytes)?);
         }
         println!(
-            "cargo::warning={} のSHA-256が合わないので、リリースからダウンロードします",
+            "cargo::warning={}のSHA-256が合わないので、リリースからダウンロードします",
             local.display()
         );
     }
@@ -111,9 +111,9 @@ fn prepare(
     let url = format!("{RELEASE_URL}/{name}");
     let bytes = download(&url, size).map_err(|e| {
         format!(
-            "{url} をダウンロードできません: {e}\n\
-             オフラインでビルドするときは、de440_*.bin を置いたディレクトリを\
-             REKICHU_DATA_DIR に指定してください"
+            "{url}をダウンロードできません: {e}\n\
+             オフラインでビルドするときは、de440_*.binを置いたディレクトリを\
+             REKICHU_DATA_DIRに指定してください"
         )
     })?;
     write_verified(&dest, &bytes, sha, &url)
@@ -123,7 +123,7 @@ fn prepare(
 fn write_verified(dest: &Path, bytes: &[u8], sha: &str, source: &str) -> Result<()> {
     let actual = sha256_hex(bytes);
     if actual != sha {
-        return Err(format!("{source} のSHA-256が合いません（期待 {sha}、実際 {actual}）").into());
+        return Err(format!("{source}のSHA-256が合いません（期待: {sha}、実際: {actual}）").into());
     }
     Ok(fs::write(dest, bytes)?)
 }
@@ -157,7 +157,7 @@ fn download(url: &str, size: u64) -> Result<Vec<u8>> {
         } else {
             format!("{actual}バイト")
         };
-        return Err(format!("大きさが合いません（期待 {size}バイト、実際 {actual}）").into());
+        return Err(format!("サイズが合いません（期待: {size}バイト、実際: {actual}）").into());
     }
     Ok(bytes)
 }

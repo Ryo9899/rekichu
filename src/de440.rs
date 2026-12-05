@@ -21,7 +21,7 @@ use crate::{angle, date};
 
 /// DE440 データのカバー範囲外の JDE が指定されたエラー
 #[derive(Debug, Clone, PartialEq, thiserror::Error)]
-#[error("JDE {jde:.1} は DE440 のカバー範囲外です（{t_start:.1} ～ {t_end:.1}）")]
+#[error("JDE {jde:.1}はDE440のカバー範囲外です（{t_start:.1}〜{t_end:.1}）")]
 pub struct OutOfRangeError {
     /// 評価しようとした JDE
     pub jde: f64,
@@ -107,11 +107,11 @@ static DE440: OnceLock<De440> = OnceLock::new();
 /// 変換済みバイナリの形式が正しくないエラー
 #[derive(Debug, Clone, PartialEq, thiserror::Error)]
 enum FormatError {
-    #[error("ヘッダー（8バイト）より短い: {0}バイト")]
+    #[error("ヘッダー（8バイト）より短いです: {0}バイト")]
     TooShort(usize),
-    #[error("レコードが0件")]
+    #[error("レコードが0件です")]
     NoRecords,
-    #[error("サイズがヘッダーと合わない（期待 {expected}バイト、実際 {actual}バイト）")]
+    #[error("サイズがヘッダーと合いません（期待: {expected}バイト、実際: {actual}バイト）")]
     SizeMismatch { expected: usize, actual: usize },
 }
 
@@ -125,7 +125,7 @@ fn parse_body(bytes: &'static [u8]) -> Result<BodyData, FormatError> {
     let read_u32 = |at: usize| {
         let b: [u8; 4] = bytes[at..at + 4]
             .try_into()
-            .expect("4バイトのスライスを取っている");
+            .expect("4バイトのスライスを取っています");
         u32::from_le_bytes(b) as usize
     };
     if bytes.len() < 8 {
@@ -168,7 +168,7 @@ fn parse_body(bytes: &'static [u8]) -> Result<BodyData, FormatError> {
 /// - returns: 静的参照 `&De440`。
 fn de440() -> &'static De440 {
     // build.rsがSHA-256を確かめたデータなので、形式は必ず正しい（docs.rsのビルドは計算を実行しない）
-    const VERIFIED: &str = "build.rsがSHA-256を確かめた変換済みデータは正しい形式をもつ";
+    const VERIFIED: &str = "build.rsがSHA-256を確かめた変換済みデータは正しい形式です";
     DE440.get_or_init(|| De440 {
         emb: parse_body(EMB_BIN).expect(VERIFIED),
         moon: parse_body(MOON_BIN).expect(VERIFIED),
@@ -220,8 +220,8 @@ fn find_record(body: &BodyData, jde: f64) -> Result<Record, OutOfRangeError> {
     let rec = body.record(i);
     assert!(
         (rec.t_start..rec.t_end).contains(&jde),
-        "レコードは等間隔で隙間がない（埋め込みデータのテストで確かめている）: \
-         JDE {jde}に{i}番目のレコード[{}, {})を引いた",
+        "レコードは等間隔で隙間がないはずです（埋め込みデータのテストで確かめています）: \
+         JDE {jde}に{i}番目のレコード[{}, {})を引きました",
         rec.t_start,
         rec.t_end,
     );

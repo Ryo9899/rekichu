@@ -110,7 +110,7 @@ fn parse_header(buf: &[u8]) -> Result<Header> {
         .map(|(i, l)| l.end(if i == 11 { 2 } else { 3 }))
         .chain([lpt.end(3), rpt.end(3), tpt.end(1)])
         .max()
-        .ok_or("IPT が空です")?;
+        .ok_or("IPTが空です")?;
 
     Ok(Header {
         t_start: read_f64(buf, OFFSET_SS)?,
@@ -136,7 +136,7 @@ fn validate_records(header: &Header, records: &[Vec<f64>]) -> Result<()> {
     let last = records.last().ok_or("データレコードがありません")?;
     if first[0] != header.t_start || last[1] != header.t_end {
         return Err(format!(
-            "レコード長の推定が誤っています（範囲 {}〜{}、ヘッダー {}〜{}）",
+            "レコード長の推定が誤っています（範囲: {}〜{}、ヘッダー: {}〜{}）",
             first[0], last[1], header.t_start, header.t_end
         )
         .into());
@@ -177,13 +177,13 @@ fn convert_body(records: &[Vec<f64>], layout: Layout) -> Result<Vec<u8>> {
 }
 
 fn run(input: &Path, out_dir: &Path) -> Result<()> {
-    let buf = fs::read(input).map_err(|e| format!("{} を読めません: {e}", input.display()))?;
+    let buf = fs::read(input).map_err(|e| format!("{}を読めません: {e}", input.display()))?;
     let header = parse_header(&buf)?;
 
     let record_bytes = header.n_doubles * 8;
     if buf.len() % record_bytes != 0 {
         return Err(format!(
-            "ファイルサイズ {} がレコード長 {record_bytes} の倍数ではありません",
+            "ファイルサイズ{}がレコード長{record_bytes}の倍数ではありません",
             buf.len()
         )
         .into());
@@ -194,7 +194,7 @@ fn run(input: &Path, out_dir: &Path) -> Result<()> {
     validate_records(&header, &records)?;
 
     println!(
-        "DE440: JDE {}〜{}、{} レコード（1 レコード {} 個の double）",
+        "DE440: JDE {}〜{}、{}レコード（1レコード{}個のdouble）",
         header.t_start,
         header.t_end,
         records.len(),
