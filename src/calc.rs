@@ -2,7 +2,7 @@
 
 /// ニュートン法が収束しなかったエラー
 #[derive(Debug, Clone, PartialEq, thiserror::Error)]
-#[error("JDE {jde:.6} 付近でニュートン法が収束しませんでした")]
+#[error("JDE {jde:.6}付近でニュートン法が収束しませんでした")]
 pub(crate) struct NotConverged {
     /// 最後に評価したJDE
     pub(crate) jde: f64,

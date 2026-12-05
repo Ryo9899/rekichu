@@ -166,7 +166,7 @@ pub(super) fn build_lunar_months(year: i32) -> Result<Vec<LunarMonth>, LunarCalE
 /// - `year: i32` — グレゴリオ暦年
 /// - returns: 冬至のJDE。DE440範囲外は`Err(OutOfRange)`。
 pub(super) fn find_toji(year: i32) -> Result<f64, LunarCalError> {
-    let approx = date::Date::from_ymd(year, 12, 22).expect("12/22 is always valid");
+    let approx = date::Date::from_ymd(year, 12, 22).expect("12月22日は常に存在します");
     find_chuuki(270.0, date::JulianDateEphemeris::from(approx).value())
 }
 

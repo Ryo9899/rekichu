@@ -5,9 +5,9 @@
 #[derive(Debug, thiserror::Error)]
 #[non_exhaustive]
 pub enum DateError {
-    #[error("Julian day must be non-negative")]
+    #[error("ユリウス日が負の値です")]
     InvalidJulianDay,
-    #[error("Month must be between 1 and 12")]
+    #[error("月は1〜12の範囲で指定してください")]
     InvalidMonth,
     #[error("{year}年{month}月{day}日は存在しない日付です")]
     InvalidDay { year: i32, month: u8, day: u8 },

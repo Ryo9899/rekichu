@@ -116,7 +116,7 @@ pub fn gregorian_to_lunar(date: &date::Date) -> Result<LunarDate, LunarCalError>
             let day = (jdn - saku_jdn + 1) as u8;
             return Ok(LunarDate {
                 year: lunar_year,
-                month: date::Month::new(m.month).expect("LunarMonth.month は常に 1-12"),
+                month: date::Month::new(m.month).expect("LunarMonth.monthは常に1〜12です"),
                 is_leap: m.is_leap,
                 day,
             });

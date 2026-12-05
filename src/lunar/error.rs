@@ -21,7 +21,7 @@ pub enum LunarCalError {
         day: u8,
     },
     /// 朔や中気の時刻が求まらなかった
-    #[error("JDE {jde:.6} 付近で朔や中気の時刻が求まりませんでした")]
+    #[error("JDE {jde:.6}付近で朔や中気の時刻が求まりませんでした")]
     NotConverged {
         /// 最後に評価したJDE
         jde: f64,
