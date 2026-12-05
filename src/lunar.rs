@@ -290,8 +290,7 @@ mod tests {
                             ""
                         };
                         println!(
-                            "{:>6}  {:>4}  {:>14.4}h  {:>22}  {:>22}  {:>8?}  {}",
-                            year, i, gap_h, cjst, sjst, leap_idx, note
+                            "{year:>6}  {i:>4}  {gap_h:>14.4}h  {cjst:>22}  {sjst:>22}  {leap_idx:>8?}  {note}"
                         );
                     }
                 }
@@ -587,6 +586,6 @@ mod tests {
         let day = e - (153 * m + 2) / 5 + 1;
         let month = m + 3 - 12 * (m / 10);
         let year = b * 100 + d - 4800 + m / 10;
-        format!("{:04}-{:02}-{:02}", year, month, day)
+        format!("{year:04}-{month:02}-{day:02}")
     }
 }
