@@ -4,7 +4,7 @@ use crate::{calc, de440};
 #[derive(Debug, thiserror::Error)]
 #[non_exhaustive]
 pub enum LunarCalError {
-    /// DE440 のカバー範囲外の日付が指定された
+    /// DE440のカバー範囲外の日付が指定された
     #[error(transparent)]
     OutOfRange(#[from] de440::OutOfRangeError),
     /// 年の計算（前年・翌年）が`i32`の範囲を超える
@@ -21,7 +21,7 @@ pub enum LunarCalError {
     /// 朔や中気の時刻が求まらなかった
     #[error("JDE {jde:.6} 付近で朔や中気の時刻が求まりませんでした")]
     NotConverged {
-        /// 最後に評価した JDE
+        /// 最後に評価したJDE
         jde: f64,
     },
     /// 対応する旧暦月が見つからない（通常は起こりえない）

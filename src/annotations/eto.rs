@@ -134,7 +134,7 @@ impl std::fmt::Display for Eto {
 // 甲子を0としたオフセット
 const OFFSET: i64 = 49;
 
-/// JDN から日干支（六十干支）を返す。
+/// JDNから日干支（六十干支）を返す。
 ///
 /// - `jdn: i64` — ユリウス通日番号
 /// - returns: `(JDN + 49) mod 60`番目の干支。

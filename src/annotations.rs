@@ -21,19 +21,19 @@ pub struct DayAnnotations {
     pub shuku: Shuku,
     /// 六曜
     pub rokuyou: Rokuyou,
-    /// 二十四節気（節気でない日は None）
+    /// 二十四節気（節気でない日はNone）
     pub sekki: Option<Sekki>,
 }
 
 /// グレゴリオ暦日付の暦注を返す。
 ///
 /// - `date: &Date` — グレゴリオ暦日付
-/// - returns: 暦注一式。DE440 範囲外は `Err(OutOfRange)`。
+/// - returns: 暦注一式。DE440範囲外は`Err(OutOfRange)`。
 pub fn annotate(date: &Date) -> Result<DayAnnotations, LunarCalError> {
     let jdn = (date.to_julian_date() + 0.5).floor() as i64;
 
     let lunar = gregorian_to_lunar(date)?;
-    // 閏月でも month フィールドはその月番号そのものなので、そのまま使う
+    // 閏月でもmonthフィールドはその月番号そのものなので、そのまま使う
     let lm: u8 = lunar.month().into();
     let ld = lunar.day();
 
@@ -106,8 +106,8 @@ mod tests {
     }
 
     // ── 六十干支 ──────────────────────────────────────────────────────────────
-    // JDN ベース: (JDN + 49) % 60
-    // オフセット49は 1969-12-15・2026-04-20 が甲子であることで検証済み
+    // JDNベース: (JDN + 49) % 60
+    // オフセット49は1969-12-15・2026-04-20が甲子であることで検証済み
 
     #[test]
     fn eto_of_lunar_new_year_2023_is_kanoe_tatsu() {

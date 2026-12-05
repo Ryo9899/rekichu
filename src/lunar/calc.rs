@@ -6,10 +6,10 @@ pub(super) const SYNODIC_MONTH: f64 = 29.530_588_861; // 朔望月の平均日�
 
 // ── 朔・中気 ─────────────────────────────────────────────────────────────────
 
-/// `jde_approx` 付近の朔（黄経差 = 0°）の JDE をニュートン法で求める。
+/// `jde_approx`付近の朔（黄経差 = 0°）のJDEをニュートン法で求める。
 ///
-/// - `jde_approx: f64` — 初期推定 JDE（TT 基準）
-/// - returns: 収束した朔の JDE。DE440 範囲外は `Err(OutOfRange)`。
+/// - `jde_approx: f64` — 初期推定JDE（TT基準）
+/// - returns: 収束した朔のJDE。DE440範囲外は`Err(OutOfRange)`。
 pub(super) fn find_saku(jde_approx: f64) -> Result<f64, LunarCalError> {
     calc::newton(jde_approx, |jde| {
         Ok(angle::wrap_180(
@@ -18,35 +18,35 @@ pub(super) fn find_saku(jde_approx: f64) -> Result<f64, LunarCalError> {
     })
 }
 
-/// 太陽黄経が `target_lon` に達する JDE をニュートン法で求める。
+/// 太陽黄経が`target_lon`に達するJDEをニュートン法で求める。
 ///
 /// - `target_lon: f64` — 目標黄経 \[0, 360)
-/// - `jde_approx: f64` — 初期推定 JDE
-/// - returns: 収束 JDE。DE440 範囲外は `Err(OutOfRange)`。
+/// - `jde_approx: f64` — 初期推定JDE
+/// - returns: 収束JDE。DE440範囲外は`Err(OutOfRange)`。
 fn find_chuuki(target_lon: f64, jde_approx: f64) -> Result<f64, LunarCalError> {
     calc::newton(jde_approx, |jde| {
         Ok(angle::wrap_180(de440::solar_longitude(jde)? - target_lon))
     })
 }
 
-/// `jde_start` 直前の朔を起点に連続する `n` 個の朔 JDE を返す。
+/// `jde_start`直前の朔を起点に連続する`n`個の朔JDEを返す。
 ///
-/// - `jde_start: f64` — この JDE 直前の朔を基点にする
+/// - `jde_start: f64` — このJDE直前の朔を基点にする
 /// - `n: usize`       — 収集する朔の個数
-/// - returns: 長さ `n` の JDE 列（昇順）。DE440 範囲外は `Err(OutOfRange)`。
+/// - returns: 長さ`n`のJDE列（昇順）。DE440範囲外は`Err(OutOfRange)`。
 fn collect_sakus(jde_start: f64, n: usize) -> Result<Vec<f64>, LunarCalError> {
-    const REF_JDE: f64 = 2_451_550.26; // 基準点（2000-01-06 18:14 UT の新月）
+    const REF_JDE: f64 = 2_451_550.26; // 基準点（2000-01-06 18:14 UTの新月）
 
-    // jde_start 直前の朔を推定
+    // jde_start直前の朔を推定
     let k = ((jde_start - REF_JDE) / SYNODIC_MONTH).floor();
     let mut current = find_saku(REF_JDE + k * SYNODIC_MONTH)?;
 
-    // ニュートン法で jde_start より後の朔に収束した場合は1つ戻す
+    // ニュートン法でjde_startより後の朔に収束した場合は1つ戻す
     if current > jde_start {
         current = find_saku(current - SYNODIC_MONTH)?;
     }
-    // k が 1 少なく丸まった場合（浮動小数点蓄積誤差）、次の朔がまだ jde_start 以前なら進める
-    // 例: 2071年冬至付近で k=889 が返る（正解 k=890）→ Nov 22 朔の代わりに Dec 21 朔を返すべきケース
+    // kが1少なく丸まった場合（浮動小数点蓄積誤差）、次の朔がまだjde_start以前なら進める
+    // 例: 2071年冬至付近でk=889が返る（正解k=890）→ Nov 22朔の代わりにDec 21朔を返すべきケース
     let next_try = find_saku(current + SYNODIC_MONTH)?;
     if next_try <= jde_start {
         current = next_try;
@@ -61,27 +61,27 @@ fn collect_sakus(jde_start: f64, n: usize) -> Result<Vec<f64>, LunarCalError> {
     Ok(result)
 }
 
-/// `[jde_start, jde_end)` に含まれる中気（30° 刻みの太陽黄経通過点）の JDE 一覧を返す。
+/// `[jde_start, jde_end)`に含まれる中気（30° 刻みの太陽黄経通過点）のJDE一覧を返す。
 ///
-/// - `jde_start: f64` — 区間の開始 JDE（含む）
-/// - `jde_end: f64`   — 区間の終了 JDE（含まない）
-/// - returns: 区間内の中気 JDE リスト。DE440 範囲外は `Err(OutOfRange)`。
+/// - `jde_start: f64` — 区間の開始JDE（含む）
+/// - `jde_end: f64`   — 区間の終了JDE（含まない）
+/// - returns: 区間内の中気JDEリスト。DE440範囲外は`Err(OutOfRange)`。
 pub(super) fn chuuki_in_range(jde_start: f64, jde_end: f64) -> Result<Vec<f64>, LunarCalError> {
-    const CHUUKI_DAYS: f64 = 365.25 / 12.0; // 中気間隔（30° ≈ 30.4375 日）
+    const CHUUKI_DAYS: f64 = 365.25 / 12.0; // 中気間隔（30° ≈ 30.4375日）
 
-    // jde_start 時点の太陽黄経から直前の中気黄経を逆算
+    // jde_start時点の太陽黄経から直前の中気黄経を逆算
     let lon_at_start = de440::solar_longitude(jde_start)?;
     let mut lon = (lon_at_start / 30.0).floor() * 30.0;
     let days_since = (lon_at_start - lon) / 360.0 * 365.25;
     let mut jde = find_chuuki(lon, jde_start - days_since)?;
 
-    // Newton 法が jde_start 以降に収束した場合は 1 中気手前へ戻す
+    // Newton法がjde_start以降に収束した場合は1中気手前へ戻す
     if jde >= jde_start {
         lon = (lon - 30.0).rem_euclid(360.0);
         jde = find_chuuki(lon, jde - CHUUKI_DAYS)?;
     }
 
-    // jde は jde_start 直前の中気。ここから 30° ずつ前進して収集する
+    // jdeはjde_start直前の中気。ここから30° ずつ前進して収集する
     let mut result = Vec::new();
     loop {
         lon = (lon + 30.0).rem_euclid(360.0);
@@ -99,7 +99,7 @@ pub(super) fn chuuki_in_range(jde_start: f64, jde_end: f64) -> Result<Vec<f64>, 
 /// 旧暦1ヶ月分の朔・月番号・閏月フラグ
 #[derive(Debug, Clone, PartialEq)]
 pub(super) struct LunarMonth {
-    /// 朔の JDE（TT 基準）
+    /// 朔のJDE（TT基準）
     pub(super) saku_jde: f64,
     /// 旧暦月番号（1〜12）
     pub(super) month: u8,
@@ -107,12 +107,12 @@ pub(super) struct LunarMonth {
     pub(super) is_leap: bool,
 }
 
-/// `year` 年の冬至月朔〜翌年冬至月朔を基準に月番号・閏月フラグを付けた月リストを返す。
+/// `year`年の冬至月朔〜翌年冬至月朔を基準に月番号・閏月フラグを付けた月リストを返す。
 ///
 /// - `year: i32` — グレゴリオ暦年
-/// - returns: 旧暦11月(year)〜旧暦10月(year+1) の [`LunarMonth`] リスト。DE440 範囲外は `Err(OutOfRange)`。
+/// - returns: 旧暦11月(year)〜旧暦10月(year+1) の [`LunarMonth`] リスト。DE440範囲外は`Err(OutOfRange)`。
 pub(super) fn build_lunar_months(year: i32) -> Result<Vec<LunarMonth>, LunarCalError> {
-    // 当年・翌年の冬至 JDE を求める
+    // 当年・翌年の冬至JDEを求める
     let next_year = year
         .checked_add(1)
         .ok_or(LunarCalError::YearOutOfRange(year))?;
@@ -126,8 +126,8 @@ pub(super) fn build_lunar_months(year: i32) -> Result<Vec<LunarMonth>, LunarCalE
     let saku_next = find_toji_month_saku(toji_next)?;
 
     // 当年冬至月朔〜翌年冬至月朔（含む）の朔リストを構築
-    // collect_sakus の k-floor 境界問題を回避するため、saku_this を起点に
-    // 朔望月ずつ逐次 find_saku して構築する（平年13個・閏年14個を想定し上限15）
+    // collect_sakusのk-floor境界問題を回避するため、saku_thisを起点に
+    // 朔望月ずつ逐次find_sakuして構築する（平年13個・閏年14個を想定し上限15）
     let mut sakus: Vec<f64> = Vec::with_capacity(15);
     let mut cur = saku_this;
     for _ in 0..15 {
@@ -159,24 +159,24 @@ pub(super) fn build_lunar_months(year: i32) -> Result<Vec<LunarMonth>, LunarCalE
         .collect())
 }
 
-/// `year` 年の冬至（太陽黄経 270°）の JDE を返す。
+/// `year`年の冬至（太陽黄経270°）のJDEを返す。
 ///
 /// - `year: i32` — グレゴリオ暦年
-/// - returns: 冬至の JDE。DE440 範囲外は `Err(OutOfRange)`。
+/// - returns: 冬至のJDE。DE440範囲外は`Err(OutOfRange)`。
 pub(super) fn find_toji(year: i32) -> Result<f64, LunarCalError> {
     let approx = date::Date::from_ymd(year, 12, 22).expect("12/22 is always valid");
     find_chuuki(270.0, date::JulianDateEphemeris::from(approx).value())
 }
 
-/// 冬至を含む月の朔 JDE を返す（冬至と朔が同 JST 暦日の境界ケースを考慮）。
+/// 冬至を含む月の朔JDEを返す（冬至と朔が同JST暦日の境界ケースを考慮）。
 ///
-/// - `toji_jde: f64` — 冬至の JDE
-/// - returns: 冬至月の朔 JDE。DE440 範囲外は `Err(OutOfRange)`。
+/// - `toji_jde: f64` — 冬至のJDE
+/// - returns: 冬至月の朔JDE。DE440範囲外は`Err(OutOfRange)`。
 pub(super) fn find_toji_month_saku(toji_jde: f64) -> Result<f64, LunarCalError> {
     let saku_before = collect_sakus(toji_jde, 1)?[0];
     let toji_jdn = jde_to_jdn_jst(toji_jde);
 
-    // 冬至の 1.5 日以内に次の朔があり、かつ同じ JST 暦日ならその朔を冬至月朔とする
+    // 冬至の1.5日以内に次の朔があり、かつ同じJST暦日ならその朔を冬至月朔とする
     let candidate = collect_sakus(toji_jde + 1.5, 1)?[0];
     if candidate > saku_before && jde_to_jdn_jst(candidate) == toji_jdn {
         Ok(candidate)
@@ -185,17 +185,17 @@ pub(super) fn find_toji_month_saku(toji_jde: f64) -> Result<f64, LunarCalError> 
     }
 }
 
-/// 中気を含まない最初の月のインデックスを返す。平年または該当なしは `None`。
+/// 中気を含まない最初の月のインデックスを返す。平年または該当なしは`None`。
 ///
 /// 月も中気もJSTの暦日で扱う。月iは朔iの日から朔i+1の前日まで、中気はその瞬間のJSTの日付に属する。
 /// 中気が次の朔と同じ日の朔より前に起きても、その中気は次の月に入る。
 /// 中気のない月が2つある年（2033年など）は、先の月を閏月にする（2033年の推奨案に合わせる）。
 ///
-/// - `sakus: &[f64]` — 朔 JDE の列（昇順、末尾は翌年冬至月朔）
-/// - returns: 閏月となる区間インデックス。平年は `None`。DE440 範囲外は `Err(OutOfRange)`。
+/// - `sakus: &[f64]` — 朔JDEの列（昇順、末尾は翌年冬至月朔）
+/// - returns: 閏月となる区間インデックス。平年は`None`。DE440範囲外は`Err(OutOfRange)`。
 pub(super) fn find_leap_month(sakus: &[f64]) -> Result<Option<usize>, LunarCalError> {
     let n = sakus.len();
-    // 14 要素未満（12 区間以下）は平年
+    // 14要素未満（12区間以下）は平年
     if n < 14 {
         return Ok(None);
     }
@@ -212,29 +212,29 @@ pub(super) fn find_leap_month(sakus: &[f64]) -> Result<Option<usize>, LunarCalEr
 
 // ── 変換ユーティリティ ──────────────────────────────────────────────────────
 
-/// JST オフセット（日単位）
+/// JSTオフセット（日単位）
 const JST_OFFSET: f64 = 9.0 / 24.0;
 
-/// JDE（TT 基準）を JST での暦日番号（JDN）に変換する。
+/// JDE（TT基準）をJSTでの暦日番号（JDN）に変換する。
 ///
-/// JST は UT から決まるので、TT から ΔT を引いてから 9 時間を足す。
+/// JSTはUTから決まるので、TTから ΔTを引いてから9時間を足す。
 ///
-/// - `jde: f64` — 変換元 JDE
-/// - returns: JST 基準の JDN。旧暦の月初日は朔が起きた JST 暦日と定義される。
+/// - `jde: f64` — 変換元JDE
+/// - returns: JST基準のJDN。旧暦の月初日は朔が起きたJST暦日と定義される。
 pub(crate) fn jde_to_jdn_jst(jde: f64) -> i64 {
     (date::jde_to_jd_ut(jde) + JST_OFFSET + 0.5).floor() as i64
 }
 
-/// `[jde_start, jde_end)` に含まれる二十四節気の `(JDE, インデックス)` 一覧を返す。
+/// `[jde_start, jde_end)`に含まれる二十四節気の`(JDE, インデックス)`一覧を返す。
 ///
-/// - `jde_start: f64` — 区間の開始 JDE（含む）
-/// - `jde_end: f64`   — 区間の終了 JDE（含まない）
-/// - returns: `(JDE, idx)` のリスト。`idx` は春分(0°)=0、啓蟄(345°)=23。DE440 範囲外は `Err(OutOfRange)`。
+/// - `jde_start: f64` — 区間の開始JDE（含む）
+/// - `jde_end: f64`   — 区間の終了JDE（含まない）
+/// - returns: `(JDE, idx)`のリスト。`idx`は春分(0°)=0、啓蟄(345°)=23。DE440範囲外は`Err(OutOfRange)`。
 pub(crate) fn solar_terms_in_range(
     jde_start: f64,
     jde_end: f64,
 ) -> Result<Vec<(f64, usize)>, LunarCalError> {
-    const SEKKI_DAYS: f64 = 365.25 / 24.0; // 節気間隔（15° ≈ 15.22 日）
+    const SEKKI_DAYS: f64 = 365.25 / 24.0; // 節気間隔（15° ≈ 15.22日）
 
     let lon_at_start = de440::solar_longitude(jde_start)?;
     let mut lon = (lon_at_start / 15.0).floor() * 15.0;

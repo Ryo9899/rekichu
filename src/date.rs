@@ -21,7 +21,7 @@ pub struct Date {
 }
 
 impl Date {
-    // JST正午 = UTC 03:00 = 3/24 日
+    // JST正午 = UTC 03:00 = 3/24日
     const JST_NOON_UT: f64 = 3.0 / 24.0;
 
     /// 年月日から [`Date`] を生成する。
@@ -29,7 +29,7 @@ impl Date {
     /// - `year: i32`  — 年
     /// - `month: u8`  — 月（1〜12）
     /// - `day: u8`    — 日（1〜その月の日数）
-    /// - returns: `Ok(Date)`。月が範囲外なら `Err(InvalidMonth)`、存在しない日なら `Err(InvalidDay)`。
+    /// - returns: `Ok(Date)`。月が範囲外なら`Err(InvalidMonth)`、存在しない日なら`Err(InvalidDay)`。
     ///   改暦で消えた1582-10-05〜14も`Err(InvalidDay)`。
     pub fn from_ymd(year: i32, month: u8, day: u8) -> Result<Self, DateError> {
         let m = Month::new(month)?;
@@ -66,10 +66,10 @@ impl Date {
         Weekday::ALL[(jdn + 1).rem_euclid(7) as usize]
     }
 
-    /// ユリウス日（0h UT 基準）から暦日（グレゴリオ／ユリウス暦）に変換する。
+    /// ユリウス日（0h UT基準）から暦日（グレゴリオ／ユリウス暦）に変換する。
     ///
-    /// - `jd: f64` — ユリウス日（0.0 以上）
-    /// - returns: `Ok(Date)`。`jd < 0` なら `Err(InvalidJulianDay)`。
+    /// - `jd: f64` — ユリウス日（0.0以上）
+    /// - returns: `Ok(Date)`。`jd < 0`なら`Err(InvalidJulianDay)`。
     pub(crate) fn from_jd(mut jd: f64) -> Result<Self, DateError> {
         if jd < 0.0 {
             return Err(DateError::InvalidJulianDay);
@@ -110,7 +110,7 @@ impl Date {
         })
     }
 
-    /// JST 正午（UTC 03:00）基準のユリウス日を返す。
+    /// JST正午（UTC 03:00）基準のユリウス日を返す。
     ///
     /// - returns: ユリウス日（f64）。
     pub(crate) fn to_julian_date(self) -> f64 {
@@ -132,7 +132,7 @@ impl Date {
         (365.25 * (y + 4716.0)).floor() + (30.6001 * (m + 1.0)).floor() + decimal_day + b - 1524.5
     }
 
-    /// 日付の暦種別を返す（1582-10-15 以降はグレゴリオ暦、それより前はユリウス暦）。
+    /// 日付の暦種別を返す（1582-10-15以降はグレゴリオ暦、それより前はユリウス暦）。
     ///
     /// - returns: [`CalType::Gregorian`] または [`CalType::Julian`]。
     fn cal_type(&self) -> CalType {
@@ -228,7 +228,7 @@ impl Month {
     /// 月番号から [`Month`] を生成する。
     ///
     /// - `m: u8` — 月（1〜12）
-    /// - returns: `Ok(Month)`。範囲外なら `Err(InvalidMonth)`。
+    /// - returns: `Ok(Month)`。範囲外なら`Err(InvalidMonth)`。
     pub fn new(m: u8) -> Result<Self, DateError> {
         if (1..=12).contains(&m) {
             Ok(Self(m))
@@ -266,22 +266,22 @@ impl From<Date> for JulianDateEphemeris {
 }
 
 impl JulianDateEphemeris {
-    /// 生の JDE 値を型に包む（ΔT 補正なし）。
+    /// 生のJDE値を型に包む（ΔT補正なし）。
     ///
-    /// - `jde: f64` — すでに JDE 空間にある値
-    /// - returns: [`JulianDateEphemeris`]。暦日からの変換には `From<Date>` を使う。
+    /// - `jde: f64` — すでにJDE空間にある値
+    /// - returns: [`JulianDateEphemeris`]。暦日からの変換には`From<Date>`を使う。
     pub(crate) fn wrap(jde: f64) -> Self {
         Self(jde)
     }
 
-    /// 内部の JDE 値を返す。
+    /// 内部のJDE値を返す。
     ///
     /// - returns: JDE（f64）。
     pub(crate) fn value(&self) -> f64 {
         self.0
     }
 
-    /// J2000.0 基準のユリウス世紀数を返す。
+    /// J2000.0基準のユリウス世紀数を返す。
     ///
     /// - returns: `(JDE - 2451545.0) / 36525.0`。
     pub(crate) fn julian_cent(&self) -> f64 {
@@ -298,7 +298,7 @@ impl JulianDateEphemeris {
     }
 }
 
-/// `c[0] + c[1]·t + c[2]·t² + …` を評価する。
+/// `c[0] + c[1]·t + c[2]·t² + …`を評価する。
 fn polynomial(t: f64, c: &[f64]) -> f64 {
     c.iter().rev().fold(0.0, |acc, &k| acc * t + k)
 }
@@ -395,7 +395,7 @@ pub(crate) fn delta_t_seconds(y: f64) -> f64 {
 /// JDE（TT）をUTのユリウス日に変換する。
 ///
 /// - `jde: f64` — JDE（TT）
-/// - returns: UT のユリウス日。
+/// - returns: UTのユリウス日。
 pub(crate) fn jde_to_jd_ut(jde: f64) -> f64 {
     // ΔTは年単位でゆっくり変わるので、年の換算はTTとUTを区別しなくてよい
     let y = 2000.0 + (jde - 2_451_545.0) / 365.25;
@@ -431,7 +431,7 @@ mod tests {
         assert!((65.0..80.0).contains(&dt), "{dt}");
     }
 
-    /// Date → JD → Date の往復変換テスト
+    /// Date → JD → Dateの往復変換テスト
     #[rstest]
     #[case(2000, 1, 1)]
     #[case(1999, 1, 1)]

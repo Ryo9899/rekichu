@@ -100,10 +100,10 @@ impl std::fmt::Display for Sekki {
     }
 }
 
-/// `date` の二十四節気を返す。節気でない日は `Ok(None)`。
+/// `date`の二十四節気を返す。節気でない日は`Ok(None)`。
 ///
 /// - `date: &Date` — グレゴリオ暦日付
-/// - returns: その日（JST）に太陽黄経が15°の倍数を通る節気。DE440 範囲外は `Err(OutOfRange)`。
+/// - returns: その日（JST）に太陽黄経が15°の倍数を通る節気。DE440範囲外は`Err(OutOfRange)`。
 pub fn sekki(date: &Date) -> Result<Option<Sekki>, LunarCalError> {
     // `to_julian_date`はJST正午のUTユリウス日。±1.5日の探索幅は、ΔT（数分）より十分広い
     let jd = date.to_julian_date();
@@ -133,7 +133,7 @@ mod tests {
 
     #[test]
     fn toji_2025_is_december_22_jst() {
-        // 2025年冬至: 2025-12-21 15:03 UTC = 12月22日 00:03 JST。光行差かΔTが抜けると21日になる
+        // 2025年冬至: 2025-12-21 15:03 UTC = 12月22日00:03 JST。光行差かΔTが抜けると21日になる
         assert_eq!(sekki(&date(2025, 12, 21)).unwrap(), None);
         assert_eq!(sekki(&date(2025, 12, 22)).unwrap(), Some(Sekki::Touji));
     }
@@ -146,7 +146,7 @@ mod tests {
 
     #[test]
     fn ordinary_day_has_no_sekki() {
-        // 節気でない日は None
+        // 節気でない日はNone
         assert_eq!(sekki(&date(2026, 4, 1)).unwrap(), None);
     }
 }

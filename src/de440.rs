@@ -1,17 +1,17 @@
-//! JPL DE440 を用いた太陽・月の地心黄道経度計算
+//! JPL DE440を用いた太陽・月の地心黄道経度計算
 //!
 //! `tools/convert-de440`で生成した`de440_*.bin`をバイナリに埋め込み（build.rsを参照）、
 //! 初回の呼び出しで一度だけ形式を確かめ、埋め込んだバイト列からそのつど係数を読んで、
 //! [`solar_longitude`] / [`lunar_longitude`] を提供する。
 //!
 //! # 座標変換の流れ
-//! DE440 は ICRF（赤道 J2000.0）で位置を提供する。
+//! DE440はICRF（赤道J2000.0）で位置を提供する。
 //!
-//! 1. チェビシェフ多項式で XYZ 位置を取得
-//! 2. ε₀=23.439291° の X 軸回転で黄道 J2000.0 へ
-//! 3. IAU1976 一般歳差 pA を加算して当代黄道 λ へ
+//! 1. チェビシェフ多項式でXYZ位置を取得
+//! 2. ε₀=23.439291° のX軸回転で黄道J2000.0へ
+//! 3. IAU1976一般歳差pAを加算して当代黄道 λ へ
 //! 4. [`nutation()`] で Δψ を加算（見かけ黄道経度）
-//! 5. 太陽のみ光行差補正 −κ/R を適用
+//! 5. 太陽のみ光行差補正 −κ/Rを適用
 
 use std::sync::OnceLock;
 
@@ -19,27 +19,27 @@ use crate::{angle, date};
 
 // エラー型
 
-/// DE440 データのカバー範囲外の JDE が指定されたエラー
+/// DE440データのカバー範囲外のJDEが指定されたエラー
 #[derive(Debug, Clone, PartialEq, thiserror::Error)]
 #[error("JDE {jde:.1} は DE440 のカバー範囲外です（{t_start:.1} ～ {t_end:.1}）")]
 pub struct OutOfRangeError {
-    /// 評価しようとした JDE
+    /// 評価しようとしたJDE
     pub jde: f64,
-    /// DE440 データの開始 JDE
+    /// DE440データの開始JDE
     pub t_start: f64,
-    /// DE440 データの終了 JDE
+    /// DE440データの終了JDE
     pub t_end: f64,
 }
 
 // 定数
 
-/// DE440 の地球/月質量比（変換ツールの出力値）
+/// DE440の地球/月質量比（変換ツールの出力値）
 const EMRAT: f64 = 81.300_568_221_497_22;
 
 /// 1 AU [km]（DE440のヘッダーの値。IAU 2012の定義値）
 const AU_KM: f64 = 149_597_870.7;
 
-/// J2000.0 の平均黄道傾斜角 [rad]
+/// J2000.0の平均黄道傾斜角 [rad]
 const EPS_J2000: f64 = 23.439_291_111_1_f64 * std::f64::consts::PI / 180.0;
 
 /// 光行差定数 κ [arcsec]（Meeus Chap.25）
@@ -120,7 +120,7 @@ enum FormatError {
 /// 形式: `u32 n_records, u32 n_coeffs`のあとに、`f64 t_start, f64 t_end, f64 coeffs[n_coeffs × 3]`がn_records回並ぶ。
 ///
 /// - `bytes: &[u8]` — バイナリ全体
-/// - returns: [`BodyData`]。形式が正しくなければ `Err(FormatError)`。
+/// - returns: [`BodyData`]。形式が正しくなければ`Err(FormatError)`。
 fn parse_body(bytes: &'static [u8]) -> Result<BodyData, FormatError> {
     let read_u32 = |at: usize| {
         let b: [u8; 4] = bytes[at..at + 4]
@@ -146,7 +146,7 @@ fn parse_body(bytes: &'static [u8]) -> Result<BodyData, FormatError> {
         });
     }
 
-    // 大きさを確かめたので、レコード部分はちょうど8バイトで割り切れる
+    // サイズを確かめたので、レコード部分はちょうど8バイトで割り切れる
     let (words, _) = bytes[8..].as_chunks::<8>();
     // 範囲と幅は最初と最後のレコードだけから決める。全レコードが等間隔かを
     // ここで確かめると埋め込みデータの全ページを触ることになるので、
@@ -163,9 +163,9 @@ fn parse_body(bytes: &'static [u8]) -> Result<BodyData, FormatError> {
     })
 }
 
-/// 初回の呼び出しで一度だけ解析した DE440 データへの参照を返す。
+/// 初回の呼び出しで一度だけ解析したDE440データへの参照を返す。
 ///
-/// - returns: 静的参照 `&De440`。
+/// - returns: 静的参照`&De440`。
 fn de440() -> &'static De440 {
     // build.rsがSHA-256を確かめたデータなので、形式は必ず正しい（docs.rsのビルドは計算を実行しない）
     const VERIFIED: &str = "build.rsがSHA-256を確かめた変換済みデータは正しい形式をもつ";
@@ -199,11 +199,11 @@ fn chebyshev(c: &[[u8; 8]], x: f64) -> f64 {
     coeff(0) + x * d1 - d2
 }
 
-/// JDE を含むレコードを返す。レコードは等間隔なので、番号を割り算で求める。
+/// JDEを含むレコードを返す。レコードは等間隔なので、番号を割り算で求める。
 ///
 /// - `body: &BodyData` — 探索対象の天体データ
-/// - `jde: f64`        — 評価する JDE
-/// - returns: 対応するレコード。範囲外は `Err(OutOfRangeError)`。
+/// - `jde: f64`        — 評価するJDE
+/// - returns: 対応するレコード。範囲外は`Err(OutOfRangeError)`。
 fn find_record(body: &BodyData, jde: f64) -> Result<Record, OutOfRangeError> {
     let (t_start, t_end) = (body.t_start, body.t_end);
     if !(t_start..t_end).contains(&jde) {
@@ -231,7 +231,7 @@ fn find_record(body: &BodyData, jde: f64) -> Result<Record, OutOfRangeError> {
 /// チェビシェフ補間でXYZ位置ベクトルを返す。係数はJPLのままkm単位。
 ///
 /// - `body: &BodyData` — 天体データ
-/// - `jde: f64`        — 評価する JDE
+/// - `jde: f64`        — 評価するJDE
 /// - returns: `[x, y, z]`位置ベクトル [km]。範囲外は`Err(OutOfRangeError)`。
 fn position_km(body: &BodyData, jde: f64) -> Result<[f64; 3], OutOfRangeError> {
     let rec = find_record(body, jde)?;
@@ -247,22 +247,22 @@ fn position_km(body: &BodyData, jde: f64) -> Result<[f64; 3], OutOfRangeError> {
 
 // 座標変換
 
-/// ICRF XYZ を見かけの地心黄道経度（度）に変換する。
+/// ICRF XYZを見かけの地心黄道経度（度）に変換する。
 ///
-/// - `xyz: [f64; 3]`            — ICRF 位置ベクトル
-/// - `jde: f64`                 — 評価 JDE（歳差・章動計算に使用）
-/// - `sun_dist_au: Option<f64>` — 太陽距離 [AU]。`Some` のとき光行差補正を適用。
+/// - `xyz: [f64; 3]`            — ICRF位置ベクトル
+/// - `jde: f64`                 — 評価JDE（歳差・章動計算に使用）
+/// - `sun_dist_au: Option<f64>` — 太陽距離 [AU]。`Some`のとき光行差補正を適用。
 /// - returns: 見かけの地心黄道経度（度）。
 fn icrf_to_apparent_lon(xyz: [f64; 3], jde: f64, sun_dist_au: Option<f64>) -> f64 {
     let [x, y, z] = xyz;
 
-    // 1. ICRF → 黄道 J2000.0（X 軸回転 ε₀）
+    // 1. ICRF → 黄道J2000.0（X軸回転 ε₀）
     let cos_e = EPS_J2000.cos();
     let sin_e = EPS_J2000.sin();
     let y_ecl = y * cos_e + z * sin_e;
     let lon_j2000 = y_ecl.atan2(x); // [rad]
 
-    // 2. IAU1976 一般歳差 pA [rad]
+    // 2. IAU1976一般歳差pA [rad]
     //    pA ≈ (5029.0966 + 1.8155·T)·T  [arcsec]  (Lieske et al. 1977)
     let t = (jde - 2_451_545.0) / 36525.0;
     let p_rad = (5029.0966 + 1.8155 * t) * t * ARCSEC_TO_RAD;
@@ -282,12 +282,12 @@ fn icrf_to_apparent_lon(xyz: [f64; 3], jde: f64, sun_dist_au: Option<f64>) -> f6
     angle::wrap_360(lon_final.to_degrees())
 }
 
-// 公開 API
+// 公開API
 
-/// DE440 を使って太陽の見かけ地心黄道経度（度）を返す。
+/// DE440を使って太陽の見かけ地心黄道経度（度）を返す。
 ///
-/// - `jde: f64` — 評価 JDE
-/// - returns: 太陽黄道経度（度）。DE440 範囲外は `Err(OutOfRangeError)`。
+/// - `jde: f64` — 評価JDE
+/// - returns: 太陽黄道経度（度）。DE440範囲外は`Err(OutOfRangeError)`。
 pub fn solar_longitude(jde: f64) -> Result<f64, OutOfRangeError> {
     let d = de440();
 
@@ -312,10 +312,10 @@ pub fn solar_longitude(jde: f64) -> Result<f64, OutOfRangeError> {
     Ok(icrf_to_apparent_lon(geo_sun, jde, Some(dist_km / AU_KM)))
 }
 
-/// DE440 を使って月の地心黄道経度（度）を返す。
+/// DE440を使って月の地心黄道経度（度）を返す。
 ///
-/// - `jde: f64` — 評価 JDE
-/// - returns: 月黄道経度（度）。DE440 範囲外は `Err(OutOfRangeError)`。
+/// - `jde: f64` — 評価JDE
+/// - returns: 月黄道経度（度）。DE440範囲外は`Err(OutOfRangeError)`。
 pub fn lunar_longitude(jde: f64) -> Result<f64, OutOfRangeError> {
     let moon = position_km(&de440().moon, jde)?;
     Ok(icrf_to_apparent_lon(moon, jde, None))
@@ -323,9 +323,9 @@ pub fn lunar_longitude(jde: f64) -> Result<f64, OutOfRangeError> {
 
 // 章動
 
-/// IAU 1980 簡略版（5項）による章動を返す（精度 ±0.5 arcsec、Meeus Chap.22）。
+/// IAU 1980簡略版（5項）による章動を返す（精度 ±0.5 arcsec、Meeus Chap.22）。
 ///
-/// - `jde: &JulianDateEphemeris` — 評価 JDE
+/// - `jde: &JulianDateEphemeris` — 評価JDE
 /// - returns: `(Δψ, Δε)` — 黄経章動・黄道傾斜角章動（ラジアン）。
 fn nutation(jde: &date::JulianDateEphemeris) -> (f64, f64) {
     let t = jde.julian_cent();
